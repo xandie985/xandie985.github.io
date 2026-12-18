@@ -1,0 +1,50 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Signal Lost (404) | Sandeep Kumar Kushwaha">
+  <section class="section section--flush error-section">
+    <div class="container error-inner">
+      <p class="eyebrow">Telemetry · 404</p>
+      <h1 id="main-content" tabindex="-1" class="error-title">
+        Signal Lost — Page Not Found
+      </h1>
+      <p class="error-copy">
+        The requested route does not exist on this coordinate. Return to the main command deck or browse public AI projects.
+      </p>
+      <div class="error-actions">
+        <a class="btn btn--primary" href="/">Return Home</a>
+        <a class="btn" href="/projects/">Browse Projects</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .error-section {
+    padding-block: clamp(5rem, 12vw, 8rem);
+  }
+
+  .error-inner {
+    display: grid;
+    gap: 1rem;
+    justify-items: start;
+  }
+
+  .error-title {
+    font-size: clamp(2rem, 4.5vw, 3rem);
+    font-weight: 700;
+  }
+
+  .error-copy {
+    max-inline-size: 52ch;
+    color: var(--text-muted);
+  }
+
+  .error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-block-start: 0.5rem;
+  }
+</style>

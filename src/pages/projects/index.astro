@@ -1,0 +1,73 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProjectGrid from '../../components/ProjectGrid.astro';
+
+const projects = (await getCollection('projects')).sort(
+  (a, b) => a.data.order - b.data.order
+);
+---
+
+<BaseLayout
+  title="Projects | Sandeep Kumar Kushwaha"
+  description="Public AI/ML, LLM agent, offline edge inference, and RAG repositories by Sandeep Kumar Kushwaha (xandie985)."
+>
+  <section class="section section--flush page-intro">
+    <div class="container intro-inner">
+      <a class="back-link mono" href="/">
+        <span aria-hidden="true">←</span> Back to overview
+      </a>
+      <p class="eyebrow">Public Repositories · @xandie985</p>
+      <h1 id="main-content" tabindex="-1" class="page-title">
+        Projects & Open Source
+      </h1>
+      <p class="page-lead">
+        Deep dives into Space Shuttle FDIR graphs (OTFSAT), deterministic agentic finance (WhimPay), 10-K RAG evaluations (FinGPT), self-repairing Text2Cypher (RelateLens), local-first AI NAS skills, Chrome utilities, and offline Gemma-4 edge assistants.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <h2 class="visually-hidden">Filterable Project Catalog</h2>
+      <ProjectGrid projects={projects} />
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .page-intro {
+    padding-block: clamp(2.5rem, 6vw, 4rem) clamp(2rem, 4vw, 3rem);
+  }
+
+  .intro-inner {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-block-size: 2.5rem;
+    inline-size: fit-content;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+
+  .back-link:hover {
+    color: var(--accent);
+  }
+
+  .page-title {
+    font-size: clamp(2rem, 4.5vw, 3rem);
+    font-weight: 700;
+  }
+
+  .page-lead {
+    max-inline-size: 62ch;
+    color: var(--text-muted);
+    font-size: 1.04rem;
+  }
+</style>

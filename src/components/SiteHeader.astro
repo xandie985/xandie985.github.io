@@ -1,0 +1,425 @@
+---
+interface Props {
+  currentPath: string;
+}
+
+const { currentPath } = Astro.props;
+const isHome = currentPath === '/';
+const isProjects = currentPath.startsWith('/projects');
+
+const navLinks = [
+  { label: 'Home', href: '/', current: isHome },
+  { label: 'Projects', href: '/projects/', current: isProjects },
+  { label: 'Skills', href: '/#skills', current: false },
+  { label: 'Experience', href: '/#experience', current: false },
+  { label: 'Writing', href: '/#writing', current: false },
+  { label: 'Credentials', href: '/#credentials', current: false },
+  { label: 'Contact', href: '/#contact', current: false },
+];
+---
+
+<header class="site-header" id="site-header">
+  <div class="container header-inner">
+    <a class="site-brand" href="/#top">
+      <span class="brand-badge" aria-hidden="true">SK</span>
+      <span class="brand-name">xandie985</span>
+    </a>
+
+    <div class="header-actions">
+      <nav class="site-nav" aria-label="Primary">
+        <button
+          class="menu-button"
+          type="button"
+          popovertarget="site-menu"
+          popovertargetaction="toggle"
+          aria-controls="site-menu"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+          <span>Menu</span>
+        </button>
+
+        <ul id="site-menu" class="site-menu" popover="auto">
+          {navLinks.map((item) => (
+            <li>
+              <a
+                class="nav-link"
+                href={item.href}
+                aria-current={item.current ? 'page' : undefined}
+              >
+                {item.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <button
+        class="theme-toggle"
+        id="theme-toggle"
+        type="button"
+      >
+        <span class="theme-option theme-option--to-light">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <span class="visually-hidden">Switch to light theme</span>
+        </span>
+        <span class="theme-option theme-option--to-dark">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+          <span class="visually-hidden">Switch to dark theme</span>
+        </span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 100;
+    border-block-end: 1px solid var(--border);
+    background-color: var(--surface-glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .header-inner {
+    min-block-size: var(--header-height);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .header-inner > *,
+  .header-actions > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .site-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-block-size: 2.5rem;
+    text-decoration: none;
+    color: var(--text);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: -0.01em;
+  }
+
+  .site-brand:hover {
+    color: var(--accent);
+  }
+
+  .brand-badge {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0.45rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .site-nav {
+    display: flex;
+    align-items: center;
+  }
+
+  .menu-button,
+  .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-block-size: 2.5rem;
+    min-inline-size: 2.5rem;
+    padding-inline: 0.75rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--text);
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+  }
+
+  .menu-button {
+    anchor-name: --menu-button;
+  }
+
+  .menu-button:hover,
+  .theme-toggle:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .theme-toggle {
+    padding-inline: 0.65rem;
+  }
+
+  /* Collapsed popover layout (default & no-JS fallback) */
+  .site-menu {
+    position: fixed;
+    inset: auto;
+    inset-block-start: 4.5rem;
+    inset-block-start: anchor(--menu-button bottom);
+    inset-inline-end: 1rem;
+    inline-size: min(82dvw, 21rem);
+    max-inline-size: calc(100dvw - 2rem);
+    block-size: fit-content;
+    max-block-size: calc(100dvh - 6rem);
+    margin: 0;
+    margin-block-start: 0.5rem;
+    padding: 0.5rem;
+    list-style: none;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow);
+    overflow: auto;
+  }
+
+  .site-menu::backdrop {
+    background-color: rgba(2, 6, 15, 0.55);
+    backdrop-filter: blur(3px);
+  }
+
+  @supports not selector(:popover-open) {
+    [popover]:not(.\:popover-open) {
+      display: none;
+    }
+  }
+
+  .site-menu:is(:popover-open, .\:popover-open) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .site-menu[popover] {
+      opacity: 0;
+      translate: 0 -6px;
+      transition:
+        opacity 0.18s ease,
+        translate 0.18s ease,
+        display 0.18s ease,
+        overlay 0.18s ease;
+      transition-behavior: allow-discrete;
+    }
+
+    .site-menu[popover]:is(:popover-open, .\:popover-open) {
+      opacity: 1;
+      translate: 0 0;
+
+      @starting-style {
+        opacity: 0;
+        translate: 0 -6px;
+      }
+    }
+  }
+
+  .nav-link {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.5rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    font-weight: 500;
+    border-inline-start: 3px solid transparent;
+  }
+
+  .nav-link:hover {
+    color: var(--text);
+    background-color: var(--surface-elevated);
+  }
+
+  .nav-link[aria-current="page"] {
+    color: var(--accent);
+    font-weight: 600;
+    background-color: var(--accent-soft);
+    border-inline-start-color: var(--accent);
+  }
+
+  /* Wide inline layout toggled dynamically via ResizeObserver */
+  .site-header.is-wide {
+    .menu-button {
+      display: none;
+    }
+
+    .site-menu {
+      position: static;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 0.25rem;
+      inline-size: auto;
+      max-inline-size: none;
+      block-size: auto;
+      max-block-size: none;
+      overflow: visible;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+      opacity: 1;
+      translate: none;
+    }
+
+    .site-menu::backdrop {
+      display: none;
+    }
+
+    .nav-link {
+      border-inline-start: 0;
+      border-block-end: 2px solid transparent;
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      padding: 0.4rem 0.72rem;
+    }
+
+    .nav-link[aria-current="page"] {
+      background-color: transparent;
+      border-block-end-color: var(--accent);
+    }
+  }
+
+  .site-header.is-measuring * {
+    transition: none !important;
+  }
+</style>
+
+<script>
+  // Conditional popover polyfill only when native Popover API is missing
+  if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+    import('@oddbird/popover-polyfill');
+  }
+
+  // Responsive navigation fit check (one DOM tree, no hard-coded breakpoint)
+  const header = document.getElementById('site-header');
+  const inner = header?.querySelector<HTMLElement>('.header-inner');
+  const menu = document.getElementById('site-menu');
+
+  if (header && inner && menu) {
+    let lastCollapsedWidth = 0;
+
+    const updateNavLayout = () => {
+      const wasWide = header.classList.contains('is-wide');
+      const currentWidth = header.clientWidth;
+
+      if (!wasWide && currentWidth <= lastCollapsedWidth) {
+        return;
+      }
+
+      const wasOpen =
+        !wasWide &&
+        (menu.matches(':popover-open') || menu.classList.contains(':popover-open'));
+
+      header.classList.add('is-measuring', 'is-wide');
+      menu.removeAttribute('popover');
+
+      const fits = inner.scrollWidth <= inner.clientWidth + 1;
+
+      if (fits) {
+        lastCollapsedWidth = 0;
+      } else {
+        header.classList.remove('is-wide');
+        menu.setAttribute('popover', 'auto');
+        lastCollapsedWidth = currentWidth;
+        if (wasOpen && typeof menu.showPopover === 'function') {
+          try {
+            menu.showPopover();
+          } catch {}
+        }
+      }
+
+      requestAnimationFrame(() => {
+        header.classList.remove('is-measuring');
+      });
+    };
+
+    const observer = new ResizeObserver(() => {
+      updateNavLayout();
+    });
+
+    observer.observe(header);
+    observer.observe(menu);
+    updateNavLayout();
+
+    // Dismiss mobile popover when jumping to in-page anchors
+    menu.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => {
+        if (
+          !header.classList.contains('is-wide') &&
+          typeof menu.hidePopover === 'function'
+        ) {
+          try {
+            menu.hidePopover();
+          } catch {}
+        }
+      });
+    });
+  }
+
+  // Two-state color-scheme toggle (System default vs explicit override)
+  const themeToggle = document.getElementById('theme-toggle');
+  const colorMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+  themeToggle?.addEventListener('click', () => {
+    if (!colorMeta) return;
+    const systemScheme = darkQuery.matches ? 'dark' : 'light';
+    const metaContent = colorMeta.getAttribute('content');
+    const rendered =
+      metaContent === 'light' || metaContent === 'dark' ? metaContent : systemScheme;
+    const target = rendered === 'dark' ? 'light' : 'dark';
+
+    if (target === systemScheme) {
+      try {
+        localStorage.removeItem('color-scheme');
+      } catch {}
+      colorMeta.setAttribute('content', 'light dark');
+    } else {
+      try {
+        localStorage.setItem('color-scheme', target);
+      } catch {}
+      colorMeta.setAttribute('content', target);
+    }
+  });
+
+  // Sync theme override across browser tabs
+  window.addEventListener('storage', (event) => {
+    if (event.key !== 'color-scheme' || !colorMeta) return;
+    if (event.newValue === 'light' || event.newValue === 'dark') {
+      colorMeta.setAttribute('content', event.newValue);
+    } else {
+      colorMeta.setAttribute('content', 'light dark');
+    }
+  });
+</script>

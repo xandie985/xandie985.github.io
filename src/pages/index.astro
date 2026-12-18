@@ -1,0 +1,936 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProjectGrid from '../components/ProjectGrid.astro';
+import SocialIcon from '../components/SocialIcon.astro';
+import {
+  PROFILE,
+  SOCIAL_LINKS,
+  SKILL_GROUPS,
+  EXPERIENCE,
+  EDUCATION,
+  CERTIFICATIONS,
+  WRITING,
+} from '../data/profile';
+
+const projects = (await getCollection('projects')).sort(
+  (a, b) => a.data.order - b.data.order
+);
+---
+
+<BaseLayout title="Sandeep Kumar Kushwaha | AI Researcher & ML Engineer">
+  <!-- Hero Section -->
+  <section class="section section--flush hero">
+    <div class="hero-backdrop" aria-hidden="true"></div>
+    <div class="container hero-inner">
+      <div class="hero-status-row">
+        <span class="status-pill mono">
+          <span class="status-dot" aria-hidden="true"></span>
+          {PROFILE.role} · {PROFILE.organization}
+        </span>
+        <a
+          class="coord-pill mono"
+          href={PROFILE.locationUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {PROFILE.coordinates}
+        </a>
+      </div>
+
+      <div class="hero-identity">
+        <div class="hero-copy">
+          <h1 id="main-content" tabindex="-1" class="hero-name">
+            {PROFILE.name}
+          </h1>
+
+          <p class="hero-headline">{PROFILE.headline}</p>
+          <p class="hero-summary">{PROFILE.summary}</p>
+        </div>
+
+        <img
+          src={PROFILE.avatar}
+          alt={PROFILE.name}
+          width="128"
+          height="128"
+          fetchpriority="high"
+          decoding="async"
+          class="hero-avatar"
+        />
+      </div>
+
+      <div class="hero-ctas">
+        <a class="btn btn--primary" href="/projects/">
+          Explore Projects <span aria-hidden="true">→</span>
+        </a>
+        <a class="btn" href="#experience">Career Track</a>
+        <a class="btn btn--ghost" href="#contact">Connect</a>
+      </div>
+
+      <ul class="social-strip" role="list" aria-label="Primary developer and research profiles">
+        {SOCIAL_LINKS.map((item) => (
+          <li>
+            <a
+              class="social-chip"
+              href={item.url}
+              target={item.kind === 'email' ? undefined : '_blank'}
+              rel={item.kind === 'email' ? undefined : 'noopener noreferrer'}
+              aria-label={`${item.label}: ${item.handle}`}
+            >
+              <SocialIcon kind={item.kind} size={16} />
+              <span>{item.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      <dl class="telemetry-grid">
+        {PROFILE.stats.map((stat) => (
+          <div class="telemetry-cell card">
+            <dt class="telemetry-label mono">{stat.label}</dt>
+            <dd class="telemetry-value tabular">{stat.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+
+  <!-- Featured Projects -->
+  <section id="projects" class="section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">01 / Public Repositories</p>
+          <h2 class="section-title">Featured Systems & Open Source</h2>
+        </div>
+        <div class="section-header-aside">
+          <p class="section-subtitle">
+            Space Shuttle FDIR graphs (OTFSAT), autonomous purchasing agents (WhimPay), 10-K RAG evaluations (FinGPT), self-repairing Text2Cypher, local-first AI NAS skills, and offline edge tools.
+          </p>
+          <a class="section-link mono" href="/projects/">
+            Open full projects catalog <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+
+      <ProjectGrid projects={projects} />
+    </div>
+  </section>
+
+  <!-- Technical Skills Bento Matrix -->
+  <section id="skills" class="section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">02 / Technical Matrix</p>
+          <h2 class="section-title">Capabilities & Production Stack</h2>
+        </div>
+        <p class="section-subtitle">
+          End-to-end engineering spanning multi-agent LLM orchestration, on-prem serving, graph retrieval, time-series forecasting, and GitOps Kubernetes MLOps.
+        </p>
+      </div>
+
+      <div class="skills-grid">
+        {SKILL_GROUPS.map((group) => (
+          <article class="card skill-card reveal">
+            <div class="skill-card-head">
+              <span class="mono skill-code">{group.code}</span>
+              <h3 class="skill-domain">{group.domain}</h3>
+            </div>
+            <ul class="skill-tags" role="list">
+              {group.items.map((item) => (
+                <li class="pill">{item}</li>
+              ))}
+            </ul>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Experience Timeline -->
+  <section id="experience" class="section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">03 / Career Log</p>
+          <h2 class="section-title">Research & Engineering Experience</h2>
+        </div>
+        <p class="section-subtitle">
+          7+ years building reliable software and AI pipelines across European space agencies, healthcare, supply chain, fintech, and enterprise engineering.
+        </p>
+      </div>
+
+      <ol class="timeline" role="list">
+        {EXPERIENCE.map((job) => (
+          <li class={`timeline-item reveal ${job.current ? 'is-current' : ''}`}>
+            <div class="timeline-marker" aria-hidden="true"></div>
+            <article class="card exp-card">
+              <header class="exp-header">
+                <div>
+                  <div class="exp-role-row">
+                    <h3 class="exp-role">{job.role}</h3>
+                    {job.current && <span class="pill pill--emerald">Active Mission</span>}
+                  </div>
+                  <p class="exp-company">
+                    <strong>{job.company}</strong> · {job.location}
+                  </p>
+                </div>
+                <span class="mono exp-period tabular">{job.period}</span>
+              </header>
+
+              <ul class="exp-highlights">
+                {job.highlights.map((item) => (
+                  <li>
+                    <strong>{item.title}:</strong> {item.detail}
+                  </li>
+                ))}
+              </ul>
+
+              <ul class="exp-tags" role="list" aria-label={`Technologies used at ${job.company}`}>
+                {job.tags.map((tag) => (
+                  <li class="pill">{tag}</li>
+                ))}
+              </ul>
+            </article>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <!-- Technical Writing (Medium) -->
+  <section id="writing" class="section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">04 / Technical Writing</p>
+          <h2 class="section-title">Articles & Field Notes</h2>
+        </div>
+        <div class="section-header-aside">
+          <p class="section-subtitle">
+            Deep dives on PDF extraction benchmarks, offline edge AI, time-series scaling, prompt caching, and LLM productionization.
+          </p>
+          <a
+            class="section-link mono"
+            href="https://medium.com/@sandeepkumar998855"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Read all on Medium <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="writing-grid">
+        {WRITING.map((post) => (
+          <article class="card write-card reveal">
+            <div class="write-meta-row">
+              <span class="mono write-meta">{post.platform}</span>
+              <span class="mono write-meta tabular">{post.date}</span>
+            </div>
+            <h3 class="write-title">
+              <a href={post.url} target="_blank" rel="noopener noreferrer">
+                {post.title}
+              </a>
+            </h3>
+            <p class="write-summary">{post.summary}</p>
+            <a
+              class="write-link mono"
+              href={post.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Read article <span aria-hidden="true">↗</span>
+            </a>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Education & Certifications -->
+  <section id="credentials" class="section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">05 / Credentials</p>
+          <h2 class="section-title">Education & Certifications</h2>
+        </div>
+        <p class="section-subtitle">
+          Academic grounding in AI from Bologna, verified ML credentials, and global hackathon honors.
+        </p>
+      </div>
+
+      <div class="credentials-layout">
+        <div class="credentials-col">
+          <h3 class="subsection-heading">Education</h3>
+          <div class="stack-cards">
+            {EDUCATION.map((edu) => (
+              <article class="card edu-card reveal">
+                <div class="edu-top">
+                  <span class="mono edu-period tabular">{edu.period}</span>
+                  <span class="pill pill--accent tabular">{edu.grade}</span>
+                </div>
+                <h4 class="edu-degree">{edu.degree}</h4>
+                <p class="edu-inst">
+                  {edu.institution} · {edu.location}
+                </p>
+                <p class="edu-details">{edu.details}</p>
+                {edu.thesisTitle && edu.thesisUrl && (
+                  <p class="edu-thesis">
+                    <span class="mono">Thesis:</span>{' '}
+                    <a href={edu.thesisUrl} target="_blank" rel="noopener noreferrer">
+                      {edu.thesisTitle}
+                    </a>
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+
+          <div class="card extra-card reveal">
+            <h3 class="subsection-heading">Languages & Beyond Code</h3>
+            <div class="extra-group">
+              <p class="mono extra-label">Languages</p>
+              <ul class="skill-tags" role="list">
+                {PROFILE.languages.map((lang) => (
+                  <li class="pill">
+                    {lang.name} · {lang.level}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div class="extra-group">
+              <p class="mono extra-label">Interests</p>
+              <ul class="skill-tags" role="list">
+                {PROFILE.interests.map((interest) => (
+                  <li class="pill">{interest}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="credentials-col">
+          <h3 class="subsection-heading">Certifications & Hackathons</h3>
+          <ul class="cert-list" role="list">
+            {CERTIFICATIONS.map((cert) => (
+              <li class="card cert-item reveal">
+                <div class="cert-info">
+                  <a
+                    class="cert-title"
+                    href={cert.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {cert.title}
+                    <span class="visually-hidden"> ({cert.issuer})</span>
+                  </a>
+                  <p class="cert-issuer">{cert.issuer}</p>
+                </div>
+                {cert.badge ? (
+                  <span class="pill pill--amber">{cert.badge}</span>
+                ) : (
+                  <span class="mono cert-arrow" aria-hidden="true">↗</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contact Band -->
+  <section id="contact" class="section">
+    <div class="container">
+      <div class="card contact-band reveal">
+        <div class="contact-copy">
+          <p class="eyebrow">06 / Direct Channel</p>
+          <h2 class="section-title">Let's Build Intelligent Systems</h2>
+          <p class="contact-text">
+            Based in {PROFILE.location}. Open to collaborations on LLM agents, RAG architecture, time-series forecasting, and production ML engineering.
+          </p>
+        </div>
+
+        <div class="contact-actions">
+          <a class="btn btn--primary" href="mailto:sandeepkumar998855@gmail.com">
+            <SocialIcon kind="email" size={18} />
+            <span>Email sandeepkumar998855@gmail.com</span>
+          </a>
+          <ul class="contact-links" role="list" aria-label="External social links">
+            {SOCIAL_LINKS.filter((l) => l.kind !== 'email').map((item) => (
+              <li>
+                <a
+                  class="btn"
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${item.label} profile (${item.handle})`}
+                >
+                  <SocialIcon kind={item.kind} size={17} />
+                  <span>{item.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  /* Hero */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    padding-block: clamp(3.5rem, 8vw, 6.25rem) clamp(3rem, 6vw, 4.75rem);
+  }
+
+  .hero-backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      radial-gradient(60% 55% at 82% 12%, var(--glow) 0%, transparent 70%),
+      radial-gradient(45% 45% at 12% 85%, var(--glow-2) 0%, transparent 70%),
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 3.25rem 3.25rem, 3.25rem 3.25rem;
+    mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
+  }
+
+  .hero-inner {
+    position: relative;
+    display: grid;
+    gap: 1.35rem;
+  }
+
+  .hero-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem 1rem;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--accent-2) 45%, transparent);
+    background-color: var(--accent-2-soft);
+    color: var(--accent-2);
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+
+  .status-dot {
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 999px;
+    background-color: var(--accent-2);
+    box-shadow: 0 0 0 4px var(--accent-2-soft);
+  }
+
+  .coord-pill {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.5rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.76rem;
+    text-decoration: none;
+  }
+
+  .coord-pill:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .hero-identity {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem 2.5rem;
+  }
+
+  .hero-copy {
+    display: grid;
+    gap: 1rem;
+    flex: 1 1 28rem;
+  }
+
+  .hero-avatar {
+    inline-size: clamp(6.5rem, 12vw, 8.5rem);
+    block-size: clamp(6.5rem, 12vw, 8.5rem);
+    border-radius: 999px;
+    object-fit: cover;
+    border: 2px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+    box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.35);
+    flex-shrink: 0;
+  }
+
+  .hero-name {
+    font-size: clamp(2.35rem, 5.6vw, 4.1rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.06;
+  }
+
+  .hero-headline {
+    font-family: var(--font-display);
+    font-size: clamp(1.2rem, 2.5vw, 1.65rem);
+    font-weight: 500;
+    color: var(--accent);
+    max-inline-size: 46ch;
+    line-height: 1.32;
+  }
+
+  .hero-summary {
+    max-inline-size: 64ch;
+    font-size: 1.04rem;
+    color: var(--text-muted);
+  }
+
+  .hero-ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-block-start: 0.35rem;
+  }
+
+  .social-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0.25rem 0 0;
+    padding: 0;
+  }
+
+  .social-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 2.5rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .social-chip:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 0.85rem;
+    margin: 1rem 0 0;
+  }
+
+  .telemetry-cell {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding: 1.05rem 1.2rem;
+  }
+
+  .telemetry-value {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.45rem, 2.8vw, 1.9rem);
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .telemetry-label {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+  }
+
+  .section-header-aside {
+    display: grid;
+    gap: 0.55rem;
+    justify-items: start;
+  }
+
+  .section-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-block-size: 2.5rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+
+  /* Skills Bento */
+  .skills-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 1.1rem;
+  }
+
+  .skill-card {
+    padding: 1.35rem;
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+  }
+
+  .skill-card-head {
+    display: grid;
+    gap: 0.3rem;
+  }
+
+  .skill-code {
+    font-size: 0.74rem;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+  }
+
+  .skill-domain {
+    font-size: 1.12rem;
+    font-weight: 700;
+  }
+
+  .skill-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Experience Timeline */
+  .timeline {
+    position: relative;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 1.4rem;
+  }
+
+  .timeline::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.5rem;
+    inset-inline-start: 0.68rem;
+    inline-size: 2px;
+    background-color: var(--border);
+  }
+
+  .timeline-item {
+    position: relative;
+    padding-inline-start: 2.2rem;
+  }
+
+  .timeline-marker {
+    position: absolute;
+    inset-block-start: 1.4rem;
+    inset-inline-start: 0.25rem;
+    inline-size: 0.92rem;
+    block-size: 0.92rem;
+    border-radius: 999px;
+    background-color: var(--surface);
+    border: 2px solid var(--border-strong);
+  }
+
+  .timeline-item.is-current .timeline-marker {
+    background-color: var(--accent-2);
+    border-color: var(--accent-2);
+    box-shadow: 0 0 0 5px var(--accent-2-soft);
+  }
+
+  .exp-card {
+    padding: 1.45rem;
+    display: grid;
+    gap: 1rem;
+  }
+
+  .exp-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+  }
+
+  .exp-role-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .exp-role {
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+
+  .exp-company {
+    margin-block-start: 0.25rem;
+    font-size: 0.94rem;
+    color: var(--text-muted);
+  }
+
+  .exp-company strong {
+    color: var(--text);
+  }
+
+  .exp-period {
+    font-size: 0.82rem;
+    color: var(--accent);
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--accent-soft);
+  }
+
+  .exp-highlights {
+    margin: 0;
+    padding-inline-start: 1.15rem;
+    display: grid;
+    gap: 0.65rem;
+    color: var(--text-muted);
+    font-size: 0.94rem;
+  }
+
+  .exp-highlights strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .exp-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.42rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Technical Writing Grid */
+  .writing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 1.1rem;
+  }
+
+  .write-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .write-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-block-size: 2.5rem;
+    margin-block-start: auto;
+    padding-block-start: 0.25rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .write-link:hover {
+    color: var(--text);
+  }
+
+  /* Credentials */
+  .credentials-layout {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .credentials-col {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .subsection-heading {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .subsection-heading--spaced {
+    margin-block-start: 0.9rem;
+  }
+
+  .stack-cards {
+    display: grid;
+    gap: 0.95rem;
+  }
+
+  .edu-card,
+  .extra-card {
+    padding: 1.25rem;
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .write-card {
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .edu-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .edu-period,
+  .write-meta {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .edu-degree,
+  .write-title {
+    font-size: 1.06rem;
+    font-weight: 700;
+  }
+
+  .edu-inst,
+  .edu-details,
+  .write-summary,
+  .edu-thesis {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+
+  .write-title a {
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .write-title a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+
+  .cert-list {
+    display: grid;
+    gap: 0.65rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .cert-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.95rem 1.15rem;
+  }
+
+  .cert-info {
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  .cert-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .cert-title:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+
+  .cert-issuer {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+  }
+
+  .cert-arrow {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  .extra-card {
+    margin-block-start: 0.5rem;
+    gap: 0.9rem;
+  }
+
+  .extra-group {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .extra-label {
+    font-size: 0.76rem;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  /* Contact Band */
+  .contact-band {
+    padding: clamp(1.6rem, 4vw, 2.5rem);
+    display: grid;
+    gap: 1.5rem;
+    background:
+      radial-gradient(75% 120% at 100% 0%, var(--glow) 0%, transparent 65%),
+      var(--surface);
+  }
+
+  .contact-copy {
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .contact-text {
+    max-inline-size: 56ch;
+    color: var(--text-muted);
+    font-size: 0.98rem;
+  }
+
+  .contact-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .contact-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+</style>

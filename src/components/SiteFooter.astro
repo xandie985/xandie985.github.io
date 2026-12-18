@@ -1,0 +1,99 @@
+---
+import { PROFILE, SOCIAL_LINKS } from '../data/profile';
+import SocialIcon from './SocialIcon.astro';
+---
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-meta">
+      <p class="footer-brand mono">{PROFILE.name} · @{PROFILE.handle}</p>
+      <p class="footer-note">
+        Based in{' '}
+        <a href={PROFILE.locationUrl} target="_blank" rel="noopener noreferrer">
+          {PROFILE.location}
+        </a>
+        . Languages: {PROFILE.languages.map((l) => `${l.name} (${l.level.split(' · ')[0]})`).join(', ')}.
+      </p>
+      <p class="footer-copy">© 2026 {PROFILE.name}. Built with Astro for GitHub Pages.</p>
+    </div>
+
+    <ul class="footer-links" role="list">
+      {SOCIAL_LINKS.map((item) => (
+        <li>
+          <a
+            class="footer-link"
+            href={item.url}
+            target={item.kind === 'email' ? undefined : '_blank'}
+            rel={item.kind === 'email' ? undefined : 'noopener noreferrer'}
+            aria-label={`${item.label}: ${item.handle}`}
+          >
+            <SocialIcon kind={item.kind} size={16} />
+            <span>{item.label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    border-block-start: 1px solid var(--border);
+    background-color: var(--surface);
+    padding-block: 2.5rem;
+  }
+
+  .footer-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem 2rem;
+  }
+
+  .footer-meta {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .footer-brand {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .footer-note,
+  .footer-copy {
+    font-size: 0.86rem;
+    color: var(--text-muted);
+  }
+
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .footer-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-block-size: 2.5rem;
+    padding: 0.4rem 0.78rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background-color: var(--bg);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .footer-link:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+</style>

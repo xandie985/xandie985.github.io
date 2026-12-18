@@ -1,0 +1,207 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  project: CollectionEntry<'projects'>;
+}
+
+const { project } = Astro.props;
+const { title, tagline, summary, category, year, highlight, stack, repoUrl, demoUrl, videoUrl } =
+  project.data;
+
+const badgeTone =
+  category === 'Agents & LLMs'
+    ? 'pill--accent'
+    : category === 'Edge & Offline AI'
+      ? 'pill--emerald'
+      : category === 'Graph & RAG'
+        ? 'pill--amber'
+        : '';
+---
+
+<article class="card project-card reveal" data-category={category}>
+  <div class="card-top">
+    <span class={`pill ${badgeTone}`}>{category}</span>
+    <span class="mono card-year tabular">{year}</span>
+  </div>
+
+  <div class="card-body">
+    <p class="card-highlight mono">{highlight}</p>
+    <h3 class="card-title">
+      <a href={`/projects/${project.id}/`} class="card-title-link">
+        {title}
+      </a>
+    </h3>
+    <p class="card-tagline">{tagline}</p>
+    <p class="card-summary">{summary}</p>
+  </div>
+
+  <ul class="stack-list" role="list" aria-label={`Tech stack for ${title}`}>
+    {stack.slice(0, 5).map((tech) => (
+      <li class="pill">{tech}</li>
+    ))}
+  </ul>
+
+  <div class="card-actions">
+    <a class="action-primary" href={`/projects/${project.id}/`}>
+      Case study<span class="visually-hidden"> for {title}</span>
+      <span aria-hidden="true">→</span>
+    </a>
+
+    <div class="action-links">
+      <a
+        class="action-link"
+        href={repoUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        GitHub<span class="visually-hidden"> repository for {title}</span>
+      </a>
+      {demoUrl && (
+        <a
+          class="action-link action-link--accent"
+          href={demoUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Live Demo<span class="visually-hidden"> for {title}</span>
+        </a>
+      )}
+      {videoUrl && (
+        <a
+          class="action-link"
+          href={videoUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Video<span class="visually-hidden"> walkthrough for {title}</span>
+        </a>
+      )}
+    </div>
+  </div>
+</article>
+
+<style>
+  .project-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.4rem;
+    position: relative;
+  }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .card-year {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .card-body {
+    display: grid;
+    gap: 0.45rem;
+    flex: 1 0 auto;
+  }
+
+  .card-highlight {
+    font-size: 0.78rem;
+    color: var(--accent-2);
+    letter-spacing: 0.02em;
+  }
+
+  .card-title {
+    font-size: 1.24rem;
+    font-weight: 700;
+  }
+
+  .card-title-link {
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .card-title-link:hover {
+    color: var(--accent);
+  }
+
+  .card-tagline {
+    font-size: 0.94rem;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .card-summary {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  .stack-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-block-start: 0.9rem;
+    border-block-start: 1px solid var(--border);
+  }
+
+  .action-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-block-size: 2.5rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .action-primary:hover {
+    color: var(--text);
+  }
+
+  .action-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .action-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.5rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background-color: var(--surface-elevated);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    text-decoration: none;
+  }
+
+  .action-link:hover {
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+
+  .action-link--accent {
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    background-color: var(--accent-soft);
+    color: var(--accent);
+  }
+</style>

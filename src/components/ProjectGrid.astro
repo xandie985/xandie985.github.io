@@ -1,0 +1,139 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import ProjectCard from './ProjectCard.astro';
+
+interface Props {
+  projects: CollectionEntry<'projects'>[];
+}
+
+const { projects } = Astro.props;
+const categories = [
+  'All',
+  'Agents & LLMs',
+  'Graph & RAG',
+  'Edge & Offline AI',
+  'Tools & Resources',
+] as const;
+---
+
+<div class="project-catalog" data-project-catalog>
+  <div class="filter-controls">
+    <div class="filter-bar" role="group" aria-label="Filter projects by domain">
+      {categories.map((cat) => (
+        <button
+          type="button"
+          class="filter-btn"
+          data-filter={cat}
+          aria-pressed={cat === 'All' ? 'true' : 'false'}
+        >
+          {cat}
+        </button>
+      ))}
+    </div>
+
+    <p class="filter-status mono tabular" aria-live="polite" data-filter-status>
+      Showing all {projects.length} projects.
+    </p>
+  </div>
+
+  <div class="projects-grid">
+    {projects.map((project) => (
+      <ProjectCard project={project} />
+    ))}
+  </div>
+</div>
+
+<style>
+  .project-catalog {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .filter-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+  }
+
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .filter-status {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .filter-btn {
+    min-block-size: 2.5rem;
+    min-inline-size: 2.5rem;
+    padding: 0.42rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+  }
+
+  .filter-btn:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+
+  .filter-btn[aria-pressed="true"] {
+    background-color: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .projects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+    gap: 1.25rem;
+  }
+
+  .projects-grid :global([hidden]) {
+    display: none;
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-project-catalog]').forEach((catalog) => {
+    const buttons = Array.from(catalog.querySelectorAll<HTMLButtonElement>('[data-filter]'));
+    const cards = Array.from(catalog.querySelectorAll<HTMLElement>('[data-category]'));
+    const status = catalog.querySelector<HTMLElement>('[data-filter-status]');
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const selected = btn.dataset.filter ?? 'All';
+
+        buttons.forEach((b) => {
+          b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+        });
+
+        let visibleCount = 0;
+        cards.forEach((card) => {
+          const matches = selected === 'All' || card.dataset.category === selected;
+          card.hidden = !matches;
+          if (matches) visibleCount += 1;
+        });
+
+        if (status) {
+          status.textContent =
+            selected === 'All'
+              ? `Showing all ${visibleCount} projects.`
+              : `Showing ${visibleCount} ${visibleCount === 1 ? 'project' : 'projects'} in ${selected}.`;
+        }
+      });
+    });
+  });
+</script>

@@ -1,0 +1,302 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const allProjects = (await getCollection('projects')).sort(
+    (a, b) => a.data.order - b.data.order
+  );
+
+  return allProjects.map((project, idx) => ({
+    params: { slug: project.id },
+    props: {
+      project,
+      prevProject: idx > 0 ? allProjects[idx - 1] : null,
+      nextProject: idx < allProjects.length - 1 ? allProjects[idx + 1] : null,
+    },
+  }));
+}
+
+const { project, prevProject, nextProject } = Astro.props;
+const { Content } = await render(project);
+const {
+  title,
+  tagline,
+  summary,
+  category,
+  year,
+  highlight,
+  stack,
+  repoUrl,
+  demoUrl,
+  videoUrl,
+  extraLinks,
+} = project.data;
+---
+
+<BaseLayout title={`${title} | Sandeep Kumar Kushwaha`} description={summary}>
+  <article class="case-study">
+    <header class="section section--flush case-header">
+      <div class="container case-header-inner">
+        <a class="back-link mono" href="/projects/">
+          <span aria-hidden="true">←</span> All projects
+        </a>
+
+        <div class="case-meta-row">
+          <span class="pill pill--accent">{category}</span>
+          <span class="pill pill--emerald">{highlight}</span>
+          <span class="mono case-year tabular">{year}</span>
+        </div>
+
+        <h1 id="main-content" tabindex="-1" class="case-title">
+          {title}
+        </h1>
+        <p class="case-tagline">{tagline}</p>
+        <p class="case-summary">{summary}</p>
+
+        <div class="case-actions">
+          <a
+            class="btn btn--primary"
+            href={repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            View GitHub Repository <span aria-hidden="true">↗</span>
+          </a>
+          {demoUrl && (
+            <a
+              class="btn"
+              href={demoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Launch Live Demo <span aria-hidden="true">↗</span>
+            </a>
+          )}
+          {videoUrl && (
+            <a
+              class="btn"
+              href={videoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Watch Demo Video <span aria-hidden="true">↗</span>
+            </a>
+          )}
+        </div>
+
+        <ul class="case-stack" role="list" aria-label={`Stack used in ${title}`}>
+          {stack.map((tech) => (
+            <li class="pill">{tech}</li>
+          ))}
+        </ul>
+      </div>
+    </header>
+
+    <section class="section">
+      <div class="container case-body-grid">
+        <div class="prose">
+          <Content />
+        </div>
+
+        {extraLinks && extraLinks.length > 0 && (
+          <aside class="card links-panel">
+            <h2 class="panel-title">Related Notebooks & Links</h2>
+            <ul class="panel-list" role="list">
+              {extraLinks.map((item) => (
+                <li>
+                  <a
+                    class="panel-link"
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>{item.label}</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
+      </div>
+    </section>
+
+    {(prevProject || nextProject) && (
+      <nav class="section pager-section" aria-label="Project case study pagination">
+        <div class="container pager-grid">
+          {prevProject ? (
+            <a class="card pager-card" href={`/projects/${prevProject.id}/`}>
+              <span class="mono pager-dir">← Previous</span>
+              <span class="pager-title">{prevProject.data.title}</span>
+            </a>
+          ) : (
+            <div></div>
+          )}
+
+          {nextProject && (
+            <a class="card pager-card pager-card--next" href={`/projects/${nextProject.id}/`}>
+              <span class="mono pager-dir">Next →</span>
+              <span class="pager-title">{nextProject.data.title}</span>
+            </a>
+          )}
+        </div>
+      </nav>
+    )}
+  </article>
+</BaseLayout>
+
+<style>
+  .case-header {
+    padding-block: clamp(2.5rem, 6vw, 4rem) clamp(2rem, 4vw, 3rem);
+  }
+
+  .case-header-inner {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-block-size: 2.5rem;
+    inline-size: fit-content;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+
+  .back-link:hover {
+    color: var(--accent);
+  }
+
+  .case-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .case-year {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+
+  .case-title {
+    font-size: clamp(2rem, 4.8vw, 3.15rem);
+    font-weight: 700;
+  }
+
+  .case-tagline {
+    font-family: var(--font-display);
+    font-size: clamp(1.1rem, 2.2vw, 1.38rem);
+    color: var(--accent);
+    font-weight: 500;
+    max-inline-size: 56ch;
+  }
+
+  .case-summary {
+    max-inline-size: 66ch;
+    color: var(--text-muted);
+    font-size: 1rem;
+  }
+
+  .case-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-block-start: 0.25rem;
+  }
+
+  .case-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    list-style: none;
+    margin: 0.35rem 0 0;
+    padding: 0;
+  }
+
+  .case-body-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+  }
+
+  @media (min-width: 60rem) {
+    .case-body-grid:has(.links-panel) {
+      grid-template-columns: minmax(0, 1fr) 20rem;
+    }
+  }
+
+  .links-panel {
+    padding: 1.25rem;
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .panel-title {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .panel-list {
+    display: grid;
+    gap: 0.45rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .panel-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    min-block-size: 2.5rem;
+    padding: 0.45rem 0.7rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background-color: var(--surface-elevated);
+    color: var(--text);
+    font-size: 0.86rem;
+    text-decoration: none;
+  }
+
+  .panel-link:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .pager-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+  }
+
+  .pager-card {
+    padding: 1.1rem 1.25rem;
+    display: grid;
+    gap: 0.3rem;
+    text-decoration: none;
+    color: var(--text);
+  }
+
+  .pager-card--next {
+    text-align: end;
+    justify-items: end;
+  }
+
+  .pager-dir {
+    font-size: 0.78rem;
+    color: var(--accent);
+  }
+
+  .pager-title {
+    font-family: var(--font-display);
+    font-size: 1.06rem;
+    font-weight: 700;
+  }
+</style>
