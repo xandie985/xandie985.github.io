@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import TechBadge from '../../components/TechBadge.astro';
 
 export async function getStaticPaths() {
   const allProjects = (await getCollection('projects')).sort(
@@ -87,7 +88,7 @@ const {
 
         <ul class="case-stack" role="list" aria-label={`Stack used in ${title}`}>
           {stack.map((tech) => (
-            <li class="pill">{tech}</li>
+            <TechBadge label={tech} />
           ))}
         </ul>
       </div>

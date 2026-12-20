@@ -38,9 +38,17 @@ import SocialIcon from './SocialIcon.astro';
 
 <style>
   .site-footer {
+    position: relative;
+    z-index: 4;
     border-block-start: 1px solid var(--border);
     background-color: var(--surface);
     padding-block: 2.5rem;
+  }
+
+  @media (max-width: 1099.98px) {
+    .site-footer {
+      padding-block-end: 4.75rem;
+    }
   }
 
   .footer-inner {

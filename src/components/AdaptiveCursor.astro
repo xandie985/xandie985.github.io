@@ -1,0 +1,225 @@
+---
+---
+
+<div id="adaptive-cursor" class="adaptive-cursor" aria-hidden="true"></div>
+<div id="adaptive-cursor-pulse" class="adaptive-cursor-pulse" aria-hidden="true"></div>
+
+<style>
+  .adaptive-cursor,
+  .adaptive-cursor-pulse {
+    display: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :global(html.has-adaptive-cursor),
+    :global(html.has-adaptive-cursor *) {
+      cursor: none !important;
+    }
+
+    .adaptive-cursor {
+      display: block;
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      inline-size: 12px;
+      block-size: 12px;
+      border-radius: 999px;
+      background-color: #ffffff;
+      border: 1.5px solid #ffffff;
+      mix-blend-mode: difference;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0;
+      will-change: transform, opacity;
+      transition:
+        inline-size 160ms ease-out,
+        block-size 160ms ease-out,
+        background-color 160ms ease-out,
+        opacity 140ms ease-out;
+    }
+
+    .adaptive-cursor.is-visible {
+      opacity: 1;
+    }
+
+    .adaptive-cursor.is-interactive {
+      inline-size: 32px;
+      block-size: 32px;
+      background-color: transparent;
+    }
+
+    .adaptive-cursor.is-pressed {
+      scale: 0.76;
+    }
+
+    .adaptive-cursor-pulse {
+      display: block;
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      inline-size: 18px;
+      block-size: 18px;
+      border-radius: 999px;
+      border: 1px solid #ffffff;
+      mix-blend-mode: difference;
+      pointer-events: none;
+      z-index: 9998;
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .adaptive-cursor {
+        transition: none;
+      }
+
+      .adaptive-cursor-pulse {
+        display: none;
+      }
+    }
+  }
+</style>
+
+<script>
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const dot = document.getElementById('adaptive-cursor');
+  const pulse = document.getElementById('adaptive-cursor-pulse');
+  const root = document.documentElement;
+
+  if (dot && pulse && finePointer.matches) {
+    const INTERACTIVE_SELECTOR =
+      'a, button, [role="button"], summary, input, select, textarea, .btn, .social-chip, .waypoint-btn, .theme-toggle';
+
+    let targetX = -100;
+    let targetY = -100;
+    let currentX = -100;
+    let currentY = -100;
+    let visible = false;
+    let rafId = 0;
+    let pulseAnim: Animation | null = null;
+
+    const isMotionPaused = () =>
+      reducedMotion.matches ||
+      Boolean((window as unknown as { __portfolioMotionPaused?: boolean }).__portfolioMotionPaused);
+
+    const setPos = (el: HTMLElement, x: number, y: number) => {
+      el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+    };
+
+    const tick = () => {
+      rafId = 0;
+      if (isMotionPaused()) {
+        currentX = targetX;
+        currentY = targetY;
+        setPos(dot, currentX, currentY);
+        return;
+      }
+      const dx = targetX - currentX;
+      const dy = targetY - currentY;
+      currentX += dx * 0.28;
+      currentY += dy * 0.28;
+      setPos(dot, currentX, currentY);
+
+      if (Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        currentX = targetX;
+        currentY = targetY;
+        setPos(dot, currentX, currentY);
+      }
+    };
+
+    const schedule = () => {
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    };
+
+    const hideCursor = () => {
+      visible = false;
+      dot.classList.remove('is-visible', 'is-pressed', 'is-interactive');
+      root.classList.remove('has-adaptive-cursor');
+    };
+
+    const updateInteractive = (target: EventTarget | null) => {
+      const el = target instanceof Element ? target : null;
+      dot.classList.toggle('is-interactive', Boolean(el?.closest(INTERACTIVE_SELECTOR)));
+    };
+
+    window.addEventListener(
+      'pointermove',
+      (ev) => {
+        if (ev.pointerType !== 'mouse' && ev.pointerType !== 'pen') {
+          hideCursor();
+          return;
+        }
+        targetX = ev.clientX;
+        targetY = ev.clientY;
+        if (!visible) {
+          visible = true;
+          currentX = targetX;
+          currentY = targetY;
+          setPos(dot, currentX, currentY);
+          dot.classList.add('is-visible');
+          root.classList.add('has-adaptive-cursor');
+        }
+        updateInteractive(ev.target);
+        if (isMotionPaused()) {
+          currentX = targetX;
+          currentY = targetY;
+          setPos(dot, currentX, currentY);
+        } else {
+          schedule();
+        }
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      'pointerdown',
+      (ev) => {
+        if (ev.pointerType !== 'mouse' && ev.pointerType !== 'pen') {
+          hideCursor();
+          return;
+        }
+        dot.classList.add('is-pressed');
+        if (!isMotionPaused() && typeof pulse.animate === 'function') {
+          if (pulseAnim) pulseAnim.cancel();
+          const px = ev.clientX;
+          const py = ev.clientY;
+          pulseAnim = pulse.animate(
+            [
+              {
+                opacity: 0.72,
+                transform: `translate3d(${px}px, ${py}px, 0) translate(-50%, -50%) scale(0.75)`,
+              },
+              {
+                opacity: 0,
+                transform: `translate3d(${px}px, ${py}px, 0) translate(-50%, -50%) scale(2.4)`,
+              },
+            ],
+            { duration: 300, easing: 'ease-out', fill: 'forwards' }
+          );
+        }
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      'pointerup',
+      () => {
+        dot.classList.remove('is-pressed');
+      },
+      { passive: true }
+    );
+
+    document.addEventListener('pointerleave', hideCursor, { passive: true });
+    window.addEventListener('mouseout', (ev) => {
+      if (!ev.relatedTarget) hideCursor();
+    });
+    window.addEventListener('blur', hideCursor);
+
+    finePointer.addEventListener('change', (ev) => {
+      if (!ev.matches) hideCursor();
+    });
+  }
+</script>

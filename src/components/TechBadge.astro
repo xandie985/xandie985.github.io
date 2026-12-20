@@ -1,0 +1,61 @@
+---
+import { getTechIcon } from '../data/techIcons';
+
+interface Props {
+  label: string;
+  as?: 'li' | 'span';
+}
+
+const { label, as = 'li' } = Astro.props;
+const icon = getTechIcon(label);
+const Tag = as;
+---
+
+<Tag class="pill tech-pill">
+  <svg
+    class="tech-icon"
+    width="14"
+    height="14"
+    viewBox={icon.viewBox ?? '0 0 24 24'}
+    fill="currentColor"
+    aria-hidden="true"
+    focusable="false"
+    style={`--ic-l: ${icon.lightColor}; --ic-d: ${icon.darkColor};`}
+  >
+    <path d={icon.path} />
+  </svg>
+  <span>{label}</span>
+</Tag>
+
+<style>
+  .tech-pill {
+    gap: 0.4rem;
+    padding-inline: 0.62rem 0.68rem;
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+
+  .tech-icon {
+    flex: none;
+    inline-size: 0.88rem;
+    block-size: 0.88rem;
+    color: var(--ic-l);
+    forced-color-adjust: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not(:has(> head > meta[name="color-scheme"][content="light"]))) .tech-icon {
+      color: var(--ic-d);
+    }
+  }
+
+  :global(:root:has(> head > meta[name="color-scheme"][content="dark"])) .tech-icon {
+    color: var(--ic-d);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    .tech-icon {
+      color: light-dark(var(--ic-l), var(--ic-d));
+    }
+  }
+</style>

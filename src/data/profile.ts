@@ -1,3 +1,5 @@
+import type { CityId } from '../scripts/cityFlight';
+
 export interface SocialLink {
   label: string;
   handle: string;
@@ -17,6 +19,9 @@ export interface ExperienceItem {
   location: string;
   period: string;
   current?: boolean;
+  cityId: CityId;
+  logo: string;
+  logoAlt: string;
   highlights: {
     title: string;
     detail: string;
@@ -30,6 +35,9 @@ export interface EducationItem {
   location: string;
   period: string;
   grade: string;
+  cityId: CityId;
+  logo: string;
+  logoAlt: string;
   details: string;
   thesisTitle?: string;
   thesisUrl?: string;
@@ -200,6 +208,7 @@ export const SKILL_GROUPS: SkillGroup[] = [
       'Flux (GitOps)',
       'Kustomize',
       'k3s',
+      'k9s',
       'Kubeflow',
       'Vault',
       'Docker',
@@ -221,7 +230,9 @@ export const SKILL_GROUPS: SkillGroup[] = [
     domain: 'Data, Graphs & Storage',
     code: 'SYS-05',
     items: [
-      'PostgreSQL (CloudNativePG, PostgREST)',
+      'PostgreSQL',
+      'CloudNativePG',
+      'PostgREST',
       'Neo4j + Cypher',
       'Relate Graph DB',
       'Weaviate (Hybrid Search)',
@@ -261,6 +272,9 @@ export const EXPERIENCE: ExperienceItem[] = [
     location: 'Trento, Italy',
     period: 'Jan 2025 – Present',
     current: true,
+    cityId: 'trento',
+    logo: '/logos/fbk.png',
+    logoAlt: 'Fondazione Bruno Kessler logo',
     highlights: [
       {
         title: 'STVV — TIDE LLM Log-Deviation Analyzer (H1)',
@@ -300,6 +314,9 @@ export const EXPERIENCE: ExperienceItem[] = [
     company: 'Upwork & Contract',
     location: 'Remote, Italy',
     period: 'Jul 2024 – Dec 2024',
+    cityId: 'milan',
+    logo: '/logos/upwork.svg',
+    logoAlt: 'Upwork logo',
     highlights: [
       {
         title: 'Automated Content Generation for Restaurants',
@@ -324,6 +341,9 @@ export const EXPERIENCE: ExperienceItem[] = [
     company: 'Wenda SRL',
     location: 'Bologna, Italy',
     period: 'Apr 2022 – Jul 2024',
+    cityId: 'bologna',
+    logo: '/logos/wenda.svg',
+    logoAlt: 'Wenda SRL logo',
     highlights: [
       {
         title: 'Enterprise RAG & LLM Workflows',
@@ -348,6 +368,9 @@ export const EXPERIENCE: ExperienceItem[] = [
     company: 'Proceedit',
     location: 'Barcelona, Spain',
     period: 'Sep 2021 – Mar 2022',
+    cityId: 'barcelona',
+    logo: '/logos/proceedit.png',
+    logoAlt: 'Proceedit logo',
     highlights: [
       {
         title: 'S&P 500 Stock Return Forecasting',
@@ -367,6 +390,9 @@ export const EXPERIENCE: ExperienceItem[] = [
     company: 'GlobalLogic (Hitachi)',
     location: 'Bangalore, India',
     period: 'Jul 2018 – Dec 2020',
+    cityId: 'bangalore',
+    logo: '/logos/globallogic.png',
+    logoAlt: 'GlobalLogic logo',
     highlights: [
       {
         title: 'NLP-Driven Patent Analysis',
@@ -386,6 +412,9 @@ export const EXPERIENCE: ExperienceItem[] = [
     company: 'National Chung Cheng University',
     location: 'Taiwan',
     period: 'Dec 2017 – Mar 2018',
+    cityId: 'chiayi',
+    logo: '/logos/nccu.png',
+    logoAlt: 'National Chung Cheng University logo',
     highlights: [
       {
         title: 'Real-Time Traffic Sign Detection',
@@ -404,6 +433,9 @@ export const EDUCATION: EducationItem[] = [
     location: 'Italy',
     period: 'Sep 2020 – Mar 2023',
     grade: '102/110',
+    cityId: 'bologna-edu',
+    logo: '/logos/unibo.png',
+    logoAlt: 'University of Bologna seal',
     details: 'Specializations: Natural Language Processing, Computer Vision, Deep Learning, Machine Learning.',
     thesisTitle: 'Automating Document Processing in the Supply Chain with NER & Transformer-based IE methods',
     thesisUrl: 'https://amslaurea.unibo.it/28637/',
@@ -414,6 +446,9 @@ export const EDUCATION: EducationItem[] = [
     location: 'India',
     period: 'Aug 2014 – Jun 2018',
     grade: '77.2/100',
+    cityId: 'chandigarh',
+    logo: '/logos/chitkara.svg',
+    logoAlt: 'Chitkara University logo',
     details: 'Key Subjects: Advanced Data Structures, DBMS, AI & Expert Systems, Statistics.',
   },
 ];

@@ -61,6 +61,29 @@ body {
 
 main {
   flex: 1 0 auto;
+  position: relative;
+  z-index: 3;
+}
+
+body.has-city-flight {
+  --container-max: 78rem;
+}
+
+@media (min-width: 1100px) {
+  body.has-city-flight .site-footer {
+    padding-block-end: 5.75rem;
+  }
+}
+
+body.has-city-flight .card {
+  background-color: color-mix(in srgb, var(--surface) 93%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+body.has-city-flight .site-footer {
+  position: relative;
+  z-index: 4;
 }
 
 h1,
@@ -359,12 +382,11 @@ pre,
   }
 }
 
+/* Keep non-motion color/opacity transitions active under reduced motion; spatial animations opt in above */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+  .btn:hover,
+  .card:hover {
+    transform: none;
   }
 }
 

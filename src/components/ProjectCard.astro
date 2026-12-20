@@ -1,5 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
+import TechBadge from './TechBadge.astro';
 
 interface Props {
   project: CollectionEntry<'projects'>;
@@ -38,7 +39,7 @@ const badgeTone =
 
   <ul class="stack-list" role="list" aria-label={`Tech stack for ${title}`}>
     {stack.slice(0, 5).map((tech) => (
-      <li class="pill">{tech}</li>
+      <TechBadge label={tech} />
     ))}
   </ul>
 

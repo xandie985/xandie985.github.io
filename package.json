@@ -11,10 +11,13 @@
   },
   "dependencies": {
     "@oddbird/popover-polyfill": "^0.7.3",
-    "astro": "^7.4.13"
+    "astro": "^7.4.13",
+    "simple-icons": "^16.41.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@types/three": "^0.187.0",
     "typescript": "^5.8.0"
   }
 }

@@ -8,7 +8,7 @@
   --bg-light: #f4f6fa;
   --surface-light: #ffffff;
   --surface-elevated-light: #eaf0f6;
-  --surface-glass-light: rgba(255, 255, 255, 0.84);
+  --surface-glass-light: rgba(255, 255, 255, 0.93);
   --border-light: rgba(15, 23, 42, 0.14);
   --border-strong-light: rgba(15, 23, 42, 0.34);
   --text-light: #0b1120;
@@ -31,7 +31,7 @@
   --bg-dark: #070b12;
   --surface-dark: #0d1320;
   --surface-elevated-dark: #131b2c;
-  --surface-glass-dark: rgba(7, 11, 18, 0.82);
+  --surface-glass-dark: rgba(7, 11, 18, 0.92);
   --border-dark: rgba(148, 163, 184, 0.18);
   --border-strong-dark: rgba(148, 163, 184, 0.38);
   --text-dark: #edf2f7;

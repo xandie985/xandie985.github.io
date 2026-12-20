@@ -1,0 +1,475 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { CITY_DESIGN_PRESETS, type CityId } from '../scripts/cityFlight';
+
+const LAB_CITIES: { id: CityId; label: string }[] = [
+  { id: 'milan', label: 'Milan' },
+  { id: 'barcelona', label: 'Barcelona' },
+  { id: 'trento', label: 'Trento' },
+  { id: 'bologna', label: 'Bologna' },
+  { id: 'bangalore', label: 'Bangalore' },
+  { id: 'chiayi', label: 'Chiayi' },
+  { id: 'chandigarh', label: 'Chandigarh' },
+];
+---
+
+<BaseLayout title="City Design Variations | xandie985">
+  <section class="section section--flush lab-page">
+    <div class="container">
+      <header class="lab-header">
+        <a class="back-link mono" href="/">← Back to portfolio</a>
+        <p class="eyebrow">Local Design Comparison</p>
+        <h1 id="main-content" tabindex="-1" class="lab-title">3D City Style Variations</h1>
+        <p class="lab-subtitle">
+          Same architectural city model rendered across 4 visual styles — no pointer light, and smooth organic dissolving ground edges. Drag any canvas to orbit or switch cities below.
+        </p>
+
+        <div class="city-switcher" role="group" aria-label="Choose city to preview">
+          {LAB_CITIES.map((c, idx) => (
+            <button
+              type="button"
+              class="pill switcher-btn"
+              data-lab-city={c.id}
+              aria-pressed={idx === 0 ? 'true' : 'false'}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <section class="card lab-toolbar" aria-label="Live material, color, and visibility controls">
+        <div class="toolbar-group">
+          <span class="mono toolbar-label">Visibility</span>
+          <div class="toolbar-row" role="group" aria-label="Visibility toggles">
+            <button type="button" class="pill studio-btn" data-lab-toggle="edges" aria-pressed="true">Edge Lines</button>
+            <button type="button" class="pill studio-btn" data-lab-toggle="streets" aria-pressed="true">Street Grid</button>
+            <button type="button" class="pill studio-btn" data-lab-toggle="ground" aria-pressed="true">Ground Surface</button>
+            <button type="button" class="pill studio-btn" data-lab-toggle="rotate" aria-pressed="true">Auto-Rotate</button>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <span class="mono toolbar-label">Surface Finish</span>
+          <div class="toolbar-row" role="group" aria-label="Surface finish presets">
+            <button type="button" class="pill studio-btn" data-lab-finish="preset" aria-pressed="true">Preset</button>
+            <button type="button" class="pill studio-btn" data-lab-finish="matte" aria-pressed="false">Matte</button>
+            <button type="button" class="pill studio-btn" data-lab-finish="satin" aria-pressed="false">Satin</button>
+            <button type="button" class="pill studio-btn" data-lab-finish="shiny" aria-pressed="false">Shiny</button>
+            <button type="button" class="pill studio-btn" data-lab-finish="metallic" aria-pressed="false">Metallic</button>
+            <span class="toolbar-divider" aria-hidden="true"></span>
+            <button type="button" class="pill studio-btn" data-lab-quick="solid" aria-pressed="false">Solid</button>
+            <button type="button" class="pill studio-btn" data-lab-quick="translucent" aria-pressed="false">Translucent</button>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <div class="toolbar-label-row">
+            <span class="mono toolbar-label">Custom Colors</span>
+            <span class="mono color-mode-badge" data-lab-color-badge>Preset</span>
+          </div>
+          <div class="toolbar-row toolbar-colors">
+            <label class="color-chip">
+              <input type="color" value="#38bdf8" data-lab-color="primary" />
+              <span>Building</span>
+            </label>
+            <label class="color-chip">
+              <input type="color" value="#f59e0b" data-lab-color="accent" />
+              <span>Accent</span>
+            </label>
+            <label class="color-chip">
+              <input type="color" value="#7dd3fc" data-lab-color="edge" />
+              <span>Edges</span>
+            </label>
+            <label class="color-chip">
+              <input type="color" value="#0c1728" data-lab-color="ground" />
+              <span>Ground</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="toolbar-group toolbar-sliders">
+          <span class="mono toolbar-label">Fine Tuning</span>
+          <div class="slider-grid">
+            <label class="slider-field">
+              <span class="slider-head">
+                <span>Opacity</span>
+                <output class="mono" data-lab-readout="opacity">Preset</output>
+              </span>
+              <input type="range" min="10" max="100" step="1" value="90" data-lab-slider="opacity" />
+            </label>
+            <label class="slider-field">
+              <span class="slider-head">
+                <span>Edge Opacity</span>
+                <output class="mono" data-lab-readout="edgeOpacity">Preset</output>
+              </span>
+              <input type="range" min="0" max="100" step="1" value="80" data-lab-slider="edgeOpacity" />
+            </label>
+            <label class="slider-field">
+              <span class="slider-head">
+                <span>Emissive Glow</span>
+                <output class="mono" data-lab-readout="emissive">Preset</output>
+              </span>
+              <input type="range" min="0" max="100" step="1" value="10" data-lab-slider="emissive" />
+            </label>
+          </div>
+        </div>
+
+        <div class="toolbar-group toolbar-actions">
+          <span class="mono toolbar-label">Actions</span>
+          <div class="toolbar-row">
+            <button type="button" class="pill studio-btn action-btn" data-lab-action="reset">Reset Defaults</button>
+            <button type="button" class="pill studio-btn action-btn action-btn--primary" data-lab-action="copy">Copy Config</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="lab-grid">
+        {CITY_DESIGN_PRESETS.map((preset) => (
+          <article class={`card lab-card lab-card--${preset.id}`}>
+            <div class="lab-card-head">
+              <div>
+                <span class="mono lab-code">{preset.code}</span>
+                <h2 class="lab-card-title">{preset.label}</h2>
+              </div>
+              <span class="mono lab-hint">Drag · Scroll</span>
+            </div>
+            <div
+              class={`lab-canvas-slot lab-canvas-slot--${preset.id}`}
+              data-style-preset={preset.id}
+              aria-label={`Interactive 3D preview of ${preset.label}`}
+            ></div>
+            <p class="lab-card-summary">{preset.summary}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .lab-page {
+    padding-block: clamp(2rem, 4vw, 3.25rem) clamp(3.5rem, 6vw, 5rem);
+  }
+
+  .lab-header {
+    display: grid;
+    gap: 0.7rem;
+    margin-block-end: 2rem;
+  }
+
+  .back-link {
+    justify-self: start;
+    font-size: 0.82rem;
+    text-decoration: none;
+    color: var(--text-muted);
+    margin-block-end: 0.35rem;
+  }
+
+  .back-link:hover {
+    color: var(--accent);
+  }
+
+  .lab-title {
+    font-size: clamp(1.9rem, 3.8vw, 2.7rem);
+    font-weight: 700;
+  }
+
+  .lab-subtitle {
+    max-inline-size: 62ch;
+    color: var(--text-muted);
+    font-size: 0.98rem;
+  }
+
+  .city-switcher {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-start: 0.65rem;
+  }
+
+  .switcher-btn {
+    cursor: pointer;
+    min-block-size: 2.25rem;
+    padding-inline: 0.95rem;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .switcher-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .switcher-btn[aria-pressed="true"] {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+
+  .lab-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem 1.5rem;
+    padding: 1rem 1.15rem;
+    margin-block-end: 1.5rem;
+  }
+
+  .toolbar-group {
+    display: grid;
+    align-content: start;
+    gap: 0.45rem;
+    min-inline-size: 0;
+    flex: 0 1 auto;
+  }
+
+  .toolbar-sliders {
+    flex: 1 1 24rem;
+  }
+
+  .toolbar-actions {
+    margin-inline-start: auto;
+  }
+
+  @media (max-width: 900px) {
+    .toolbar-actions {
+      margin-inline-start: 0;
+    }
+  }
+
+  .toolbar-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .toolbar-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+  }
+
+  .color-mode-badge {
+    font-size: 0.66rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .color-mode-badge.is-active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  .toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .toolbar-divider {
+    inline-size: 1px;
+    block-size: 1.35rem;
+    background-color: var(--border);
+    margin-inline: 0.1rem;
+  }
+
+  .studio-btn {
+    cursor: pointer;
+    min-block-size: 2.25rem;
+    padding-inline: 0.8rem;
+    font-size: 0.82rem;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .studio-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .studio-btn:focus-visible,
+  .color-chip input[type="color"]:focus-visible,
+  .slider-field input[type="range"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .studio-btn[aria-pressed="true"] {
+    background-color: color-mix(in srgb, var(--accent) 18%, var(--surface-elevated));
+    border-color: var(--accent);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .color-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 2.25rem;
+    padding: 0.2rem 0.65rem 0.2rem 0.3rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background-color: var(--surface-elevated);
+    font-size: 0.8rem;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .color-chip:hover {
+    border-color: var(--accent);
+  }
+
+  .color-chip input[type="color"] {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .color-chip input[type="color"]::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  .color-chip input[type="color"]::-webkit-color-swatch {
+    border: none;
+    border-radius: 50%;
+  }
+
+  .color-chip input[type="color"]::-moz-color-swatch {
+    border: none;
+    border-radius: 50%;
+  }
+
+  .slider-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+    gap: 0.65rem 1rem;
+  }
+
+  .slider-field {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+
+  .slider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .slider-head output {
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    min-inline-size: 3.4ch;
+    text-align: end;
+  }
+
+  .slider-field input[type="range"] {
+    inline-size: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .action-btn--primary {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    color: var(--accent);
+  }
+
+  .action-btn--primary:hover {
+    background-color: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    gap: 1.25rem;
+  }
+
+  .lab-card {
+    display: grid;
+    gap: 0.85rem;
+    padding: 1.1rem;
+    overflow: hidden;
+  }
+
+  .lab-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .lab-code {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    margin-block-end: 0.18rem;
+  }
+
+  .lab-card-title {
+    font-size: 1.14rem;
+    font-weight: 700;
+  }
+
+  .lab-hint {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    padding: 0.2rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .lab-canvas-slot {
+    position: relative;
+    inline-size: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: radial-gradient(75% 75% at 50% 58%, color-mix(in srgb, var(--surface-elevated) 85%, transparent), var(--bg));
+    cursor: grab;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  .lab-canvas-slot--obsidian-neon {
+    background: radial-gradient(70% 70% at 50% 55%, #0c1220 0%, #05070b 100%);
+    border-color: rgba(0, 245, 255, 0.25);
+  }
+
+  .lab-canvas-slot.is-dragging {
+    cursor: grabbing;
+  }
+
+  .lab-canvas-slot :global(canvas) {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .lab-card-summary {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+  }
+</style>
+
+<script>
+  import { initCityStyleShowcase } from '../scripts/cityFlight';
+  initCityStyleShowcase();
+</script>

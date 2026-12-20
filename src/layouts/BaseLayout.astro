@@ -1,17 +1,20 @@
 ---
 import '../styles/tokens.css';
 import '../styles/global.css';
+import AdaptiveCursor from '../components/AdaptiveCursor.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 
 interface Props {
   title: string;
   description?: string;
+  bodyClass?: string;
 }
 
 const {
   title,
   description = 'Sandeep Kumar Kushwaha (xandie985) — AI Researcher & ML Engineer specializing in LLMs, RAG, multi-agent systems, edge AI, and time-series forecasting.',
+  bodyClass = '',
 } = Astro.props;
 
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site).toString();
@@ -49,10 +52,12 @@ const currentPath = Astro.url.pathname;
       rel="stylesheet"
     />
   </head>
-  <body id="top">
+  <body id="top" class={bodyClass}>
+    <AdaptiveCursor />
+    <slot name="backdrop" />
     <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
     <SiteHeader currentPath={currentPath} />
-    <main>
+    <main class="site-main">
       <slot />
     </main>
     <SiteFooter />
