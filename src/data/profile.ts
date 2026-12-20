@@ -34,7 +34,7 @@ export interface EducationItem {
   institution: string;
   location: string;
   period: string;
-  grade: string;
+  grade?: string;
   cityId: CityId;
   logo: string;
   logoAlt: string;
@@ -70,7 +70,7 @@ export const PROFILE = {
   avatar: '/images/avatar.png',
   headline: 'Engineering Grounded Agentic AI Systems from ESA Space Operations to Edge Inference.',
   summary:
-    'AI/ML Engineer with 7+ years of software and ML experience (5+ years in NLP, LLMs, RAG, and time-series forecasting). Currently building multi-agent, MCP-based LLM products for ESA/DLR space operations—from architecture and evaluation to on-prem Kubernetes deployment—and contributing to open-source forecasting libraries (sktime, pytorch-forecasting).',
+    'AI/ML Engineer with 7+ years of software and ML experience (5+ years in NLP, LLMs, RAG, and time-series forecasting). Building agentic LLM systems for ESA/DLR space operations—leading multi-agent, MCP-based products from architecture and evaluation to on-prem Kubernetes deployment and stakeholder demos—with a proven record shipping production AI across aerospace, healthcare, and enterprise, plus open-source contributions (sktime, pytorch-forecasting).',
   stats: [
     { value: '7+ yrs', label: 'Software & AI/ML' },
     { value: '~90 GB', label: 'ESA Campaign Scale (TIDE)' },
@@ -122,17 +122,11 @@ export const SOCIAL_LINKS: SocialLink[] = [
     url: 'https://medium.com/@sandeepkumar998855',
     kind: 'medium',
   },
-  {
-    label: 'LeetCode',
-    handle: 'sandeepkumar998855',
-    url: 'https://leetcode.com/u/sandeepkumar998855/',
-    kind: 'leetcode',
-  },
 ];
 
 export const SKILL_GROUPS: SkillGroup[] = [
   {
-    domain: 'Agentic AI & LLMs',
+    domain: 'AI & ML',
     code: 'SYS-01',
     items: [
       'LLMs',
@@ -141,22 +135,33 @@ export const SKILL_GROUPS: SkillGroup[] = [
       'RAG / GraphRAG',
       'LLM Evaluation',
       'Human-in-the-loop Agents',
+      'NLP',
+      'PEFT',
+      'Quantization',
+      'Fine-Tuning',
+      'Transformers',
+      'PII Detection',
+      'Federated Learning',
+      'Time-Series Analysis',
+      'Anomaly Detection',
+      'NER',
+      'Sentiment Analysis',
+      'Topic Modeling',
+      'Generative AI',
+    ],
+  },
+  {
+    domain: 'Agentic AI & LLM Serving',
+    code: 'SYS-02',
+    items: [
       'LangGraph',
       'LangChain',
-      'MCP (FastMCP)',
+      'MCP',
       'AG-UI',
       'DSPy',
       'Langfuse',
       'LangSmith',
-      'NVIDIA NeMo Guardrails',
-      'Microsoft Presidio',
-      'Drain3',
-    ],
-  },
-  {
-    domain: 'LLM Serving & Core ML',
-    code: 'SYS-02',
-    items: [
+      'Guardrails',
       'llama.cpp',
       'llama-swap',
       'Ollama',
@@ -164,21 +169,10 @@ export const SKILL_GROUPS: SkillGroup[] = [
       'Gemma',
       'gpt-oss',
       'Llama',
-      'Mistral',
-      'PEFT',
-      'Quantization',
-      'Fine-Tuning',
-      'Transformers',
-      'PII Detection',
-      'Computer Vision',
-      'Federated Learning',
-      'Time-Series Analysis',
-      'Anomaly Detection',
-      'NER',
     ],
   },
   {
-    domain: 'ML Frameworks & Web',
+    domain: 'ML Frameworks & Libraries',
     code: 'SYS-03',
     items: [
       'PyTorch',
@@ -205,7 +199,7 @@ export const SKILL_GROUPS: SkillGroup[] = [
     items: [
       'Kubernetes',
       'Helm',
-      'Flux (GitOps)',
+      'Flux',
       'Kustomize',
       'k3s',
       'k9s',
@@ -222,20 +216,18 @@ export const SKILL_GROUPS: SkillGroup[] = [
       'Grafana',
       'Loki',
       'Tempo',
+      'Git',
       'Ruff',
       'pre-commit',
     ],
   },
   {
-    domain: 'Data, Graphs & Storage',
+    domain: 'Data & Tools',
     code: 'SYS-05',
     items: [
-      'PostgreSQL',
-      'CloudNativePG',
-      'PostgREST',
+      'PostgreSQL (CloudNativePG, PostgREST)',
       'Neo4j + Cypher',
-      'Relate Graph DB',
-      'Weaviate (Hybrid Search)',
+      'Weaviate',
       'MinIO',
       'MongoDB',
       'Databricks',
@@ -243,25 +235,16 @@ export const SKILL_GROUPS: SkillGroup[] = [
       'RabbitMQ',
       'DVC',
       'Label Studio',
-      'OCR (Tesseract, DICOM)',
-    ],
-  },
-  {
-    domain: 'Languages & Tooling',
-    code: 'SYS-06',
-    items: [
-      'Python',
-      'Java',
-      'C++',
-      'C',
-      'TypeScript',
       'REST APIs',
       'ETL',
       'Sphinx',
-      'Git',
-      'Git LFS',
       'uv',
     ],
+  },
+  {
+    domain: 'Programming Languages',
+    code: 'SYS-06',
+    items: ['Python', 'Java', 'C++', 'C'],
   },
 ];
 
@@ -277,34 +260,34 @@ export const EXPERIENCE: ExperienceItem[] = [
     logoAlt: 'Fondazione Bruno Kessler logo',
     highlights: [
       {
-        title: 'STVV — TIDE LLM Log-Deviation Analyzer (H1)',
+        title: 'STVV — TIDE LLM Log-Deviation Analyzer',
         detail:
-          'Led end-to-end delivery of a two-layer ESA CI/CD validation analyzer combining a deterministic evidence layer (Drain3 template mining, sequence diffing, editable noise glossary) with an LLM root-cause agent and LLM-built LogProfiles (≥95% parse coverage). Built around GitLab/Diff MCP servers and async MinIO/Neo4j jobs, scaling to ~90 GB PULSE campaigns (124 deviations in ~4–5 min) and targeting 50–70% less manual review.',
+          'Led end-to-end delivery of a two-layer ESA CI/CD analyzer (Drain3 template mining, sequence diffing, editable noise glossary + LLM root-cause agent) with LLM-built LogProfiles (≥95% coverage), built around GitLab/Diff MCP servers and async MinIO/Neo4j jobs; scales to ~90 GB campaigns, targeting 70% less manual review.',
       },
       {
-        title: 'STVV — TRAI Traceability Assistant (H5), AURA (H2) & ESA Validation',
+        title: 'STVV — TRAI Traceability Assistant, AURA & SpaceOps 2027',
         detail:
-          'Led end-to-end delivery of a LangGraph supervisor coordinating 5 specialist ReAct sub-agents with human-in-the-loop plan approval, versioned Markdown skills, a 20-tool Neo4j MCP server (FastMCP), hybrid Weaviate GraphRAG with PDF-passage citations, per-user PostgreSQL memory (180-day TTL), AG-UI/Next.js UI, sandboxed code sidecar, and Langfuse tracing. Built AURA-Creator for Jira/Zephyr test generation (assisted on AURA-Helper), authored H1/H5 validation docs, passed ESA SVS tests (TC-001–TC-008), and demoed to the ~40-person ESA/DLR consortium.',
+          'Led end-to-end delivery of a LangGraph supervisor with 5 specialist ReAct sub-agents, human-in-the-loop plan approval, versioned Markdown skills, a 20-tool Neo4j MCP server (FastMCP), Weaviate GraphRAG with PDF-passage citations, per-user PostgreSQL memory, AG-UI/Next.js UI, code sidecar, and Langfuse tracing. Built AURA-Creator for requirement-grounded test generation with human review to Jira/Zephyr (assisted on AURA-Helper), authored ESA validation docs, demoed products to ESA-DLR stakeholders, and authored the H1 (TIDE) abstract for the joint H1–H2 SpaceOps 2027 paper submission.',
       },
       {
         title: 'On-Prem LLM Serving & Kubernetes Platform',
         detail:
-          'Worked closely with the platform team on Kubernetes deployments (Kustomize/GitLab CI on staging; Helm, Flux GitOps, and Vault on ESA ESOC production), serving open-weight LLMs with llama.cpp + llama-swap behind HAProxy on time-shared H100 GPUs (Qwen3.6-35B-A3B MoE, Qwen3.5-4B, Qwen3-Embedding-4B; benchmarked gpt-oss-120b), and operating Prometheus/Grafana/Loki/Tempo plus Neo4j, Weaviate, CloudNativePG, and MinIO.',
+          'Worked closely with the platform team on K8s deployments (Kustomize/GitLab CI staging; Helm, Flux GitOps, Vault on ESA ESOC production), on-prem llama.cpp + llama-swap behind HAProxy on H100 GPUs (Qwen3 MoE/4B, benchmarked gpt-oss-120b), and Prometheus/Grafana/Loki/Tempo + Neo4j/Weaviate/MinIO.',
       },
       {
         title: 'AISHGO / AIIA — Ground-Station Incident Assistant & Evaluation (ESA/DLR)',
         detail:
-          'Built the core LangGraph incident assistant in production at ESA ESTRACK & DLR Weilheim (~40 users; ~150 daily emails): expert routing, metadata auto-filtering, document/hallucination graders, multimodal PDF/image support, incident-closure/similarity/classifier agents, and a GDPR anonymisation agent (regex + DSPy LLM). Built multi-metric RAG and PII harnesses (Qwen3-8B 87% vs gpt-oss-20B 76% and Llama-3.1-8B 70%; PII F1 0.95 emails / 0.93 phones); assisted on Kubeflow ingestion, 6-node GPU K8s ops (H100/A30), ESA/DLR flavours, and workshops. Work presented at SpaceOps 2025.',
+          'Built the core LangGraph incident assistant in production at ESA ESTRACK & DLR Weilheim (~40 users; ~150 daily emails): expert routing, metadata auto-filtering, document/hallucination graders, query rewriting, multimodal PDF/image support, and a General Knowledge workflow over 5+ Weaviate sources (migrated from pgvector), plus autonomous incident-closure, similarity/correlation (near-vector search, LLM re-ranking, heat-map), email classifier, and GDPR anonymisation (regex + DSPy LLM) agents. Built multi-metric RAG (Qwen3-8B 87% vs gpt-oss-20B 76% and Llama-3.1-8B 70%) and PII (F1 0.95 emails / 0.93 phones on Label Studio) harnesses; assisted on Kubeflow/CronJob ingestion, Ollama upgrades (Mistral → Llama 3 → Qwen3/Gemma), FastAPI/React + Keycloak SSO, 6-node GPU K8s ops (H100/DGX Spark) for ESA/DLR flavours, and workshops. Work presented at SpaceOps 2025.',
       },
       {
         title: 'Open Source — DSIPTS, pytorch-forecasting v2 & sktime',
         detail:
-          'Redesigned the DSIPTS D1/D2 data pipeline for memory-constrained, multi-group time series and built the PyTorch Lightning TSDataModule aligned with pytorch-forecasting v2. Added Monash benchmark integration tests, migrated CI from GitLab to GitHub Actions (Ruff, pre-commit, pyproject.toml), published Sphinx docs, represented DSIPTS in weekly API-redesign meetings with sktime core devs (2025 sktime mentorship programme), and guided new team members.',
+          'Redesigned the DSIPTS D1/D2 pipeline for memory-constrained, multi-group time series (chunked loading, auto-frequency detection, dynamic unseen-category encoding, NaN-aware windowing) and built the PyTorch Lightning TSDataModule aligned with pytorch-forecasting v2. Built integration tests on synthetic and Monash benchmarks, migrated CI from GitLab to GitHub Actions (branch protection, Ruff, pre-commit, pyproject.toml), published Sphinx docs to GitHub Pages, represented DSIPTS in weekly API-redesign meetings with sktime core devs (2025 sktime mentorship programme), presented the data-layer proposal, reviewed PRs, and guided new team members.',
       },
       {
         title: 'Fleet Efficiency Optimization (Milan Bus System)',
         detail:
-          'Assisted a team of researchers in engineering and deploying an ML-driven route optimization system on the Flotta architecture using time-series modeling, CatBoost, FastAPI, Dash, and Docker.',
+          'Assisted a team of researchers in engineering and deploying an ML-driven route optimization system (Flotta architecture) using time-series modeling, CatBoost, FastAPI, Dash, and Docker.',
       },
     ],
     tags: ['LangGraph', 'FastMCP', 'Neo4j', 'Weaviate', 'llama.cpp', 'Kubernetes', 'Flux GitOps', 'DSPy', 'sktime'],
@@ -353,7 +336,7 @@ export const EXPERIENCE: ExperienceItem[] = [
       {
         title: 'Multimodal Document Extraction',
         detail:
-          'Directed end-to-end dataset curation, fine-tuning, and deployment of NLP/CV extraction pipelines across documents, images, and text, achieving a 98% extraction success rate and reducing client processing costs by 80%.',
+          'Directed end-to-end dataset curation, fine-tuning, and deployment of NLP/CV extraction pipelines across documents, images, and text, achieving a 98% extraction success rate and reducing client processing costs by 80% through automated document processing.',
       },
       {
         title: 'Multilingual Email Processing Pipeline',
@@ -397,7 +380,7 @@ export const EXPERIENCE: ExperienceItem[] = [
       {
         title: 'NLP-Driven Patent Analysis',
         detail:
-          'Built a topic-modeling analysis tool over the WIPO patent database to surface trends and classify sectors, saving nearly 50% of manual research hours per month.',
+          'Built a topic-modeling analysis tool over the WIPO patent database to surface trends and classify sectors, saving nearly 40% of manual research hours per month.',
       },
       {
         title: 'QA Automation Framework',
@@ -432,7 +415,6 @@ export const EDUCATION: EducationItem[] = [
     institution: 'University of Bologna',
     location: 'Italy',
     period: 'Sep 2020 – Mar 2023',
-    grade: '102/110',
     cityId: 'bologna-edu',
     logo: '/logos/unibo.png',
     logoAlt: 'University of Bologna seal',
@@ -445,7 +427,6 @@ export const EDUCATION: EducationItem[] = [
     institution: 'Chitkara University',
     location: 'India',
     period: 'Aug 2014 – Jun 2018',
-    grade: '77.2/100',
     cityId: 'chandigarh',
     logo: '/logos/chitkara.svg',
     logoAlt: 'Chitkara University logo',

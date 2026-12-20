@@ -187,38 +187,38 @@ const DARK_PALETTE: Palette = {
 };
 
 const LIGHT_PALETTE: Palette = {
-  fog: 0xf4f6fa,
+  fog: 0xedf2f7,
   ambient: 0xe2e8f0,
   ambientIntensity: 0.96,
   hemiSky: 0xffffff,
   hemiGround: 0x94a3b8,
   hemiIntensity: 0.92,
   dirLight: 0xeff6ff,
-  dirIntensity: 0.78,
+  dirIntensity: 0.85,
   fillDirLight: 0xbae6fd,
-  fillDirIntensity: 0.35,
-  buildingBase: 0xcbd9ea,
-  buildingAccent: 0x93c5fd,
-  roofBase: 0xb0c4de,
-  groundBase: 0xe2eaf2,
-  waterBase: 0x7dd3fc,
-  edgePrimary: 0x0369a1,
-  edgeAccent: 0x047857,
-  edgeSubtle: 0x64748b,
+  fillDirIntensity: 0.4,
+  buildingBase: 0x8bb0d6,
+  buildingAccent: 0x3b78b8,
+  roofBase: 0x5c83ad,
+  groundBase: 0xd0deee,
+  waterBase: 0x22a6e0,
+  edgePrimary: 0x025e94,
+  edgeAccent: 0x046c4e,
+  edgeSubtle: 0x475569,
   windowEmissive: 0x0284c7,
-  windowBaseIntensity: 0.12,
-  goldFoil: 0xc89228,
-  solarPanel: 0x1e3a8a,
-  solarGrid: 0x38bdf8,
-  dish: 0xe2e8f0,
-  asteroid: 0x7c8798,
-  starPrimary: 0x475569,
-  starBright: 0x0369a1,
+  windowBaseIntensity: 0.14,
+  goldFoil: 0xeab308,
+  solarPanel: 0x1d4ed8,
+  solarGrid: 0x93c5fd,
+  dish: 0xf1f5f9,
+  asteroid: 0x64748b,
+  starPrimary: 0x64748b,
+  starBright: 0x025e94,
   cloudTint: 0xffffff,
-  terracotta: 0xc2703f,
-  brick: 0xb85c48,
-  concrete: 0x9aa5b5,
-  foliage: 0x3f9d63,
+  terracotta: 0xc86432,
+  brick: 0xb4533c,
+  concrete: 0x8c9aaf,
+  foliage: 0x2f8f5b,
   glass: 0x38bdf8,
   beacon: 0xdc2626,
 };
@@ -2864,15 +2864,15 @@ export function initCityFlight(): void {
     glassMat: new THREE.MeshStandardMaterial({ color: pal.glass, metalness: 0.6, roughness: 0.14, transparent: true, opacity: 0.42, side: THREE.DoubleSide }),
     edgeMat: new THREE.LineBasicMaterial({ color: pal.edgePrimary, transparent: true, opacity: 0.8 }),
     accentEdgeMat: new THREE.LineBasicMaterial({ color: pal.edgeAccent, transparent: true, opacity: 0.94 }),
-    subtleEdgeMat: new THREE.LineBasicMaterial({ color: pal.edgeSubtle, transparent: true, opacity: 0.24 }),
-    goldMat: new THREE.MeshStandardMaterial({ color: pal.goldFoil, emissive: pal.goldFoil, emissiveIntensity: 0.14, metalness: 0.84, roughness: 0.28 }),
+    subtleEdgeMat: new THREE.LineBasicMaterial({ color: pal.edgeSubtle, transparent: true, opacity: isDark() ? 0.24 : 0.42 }),
+    goldMat: new THREE.MeshStandardMaterial({ color: pal.goldFoil, emissive: pal.goldFoil, emissiveIntensity: isDark() ? 0.14 : 0.24, metalness: isDark() ? 0.84 : 0.4, roughness: 0.28 }),
     busFrameMat: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.38 }),
     solarMat: new THREE.MeshStandardMaterial({ color: pal.solarPanel, emissive: pal.solarGrid, emissiveIntensity: 0.1, metalness: 0.78, roughness: 0.22 }),
     solarGridMat: new THREE.LineBasicMaterial({ color: pal.solarGrid, transparent: true, opacity: 0.68 }),
     dishMat: new THREE.MeshStandardMaterial({ color: pal.dish, metalness: 0.35, roughness: 0.42, side: THREE.DoubleSide }),
     thrusterMat: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.28, side: THREE.DoubleSide }),
     asteroidMat: new THREE.MeshStandardMaterial({ color: pal.asteroid, metalness: 0.1, roughness: 0.9, flatShading: true }),
-    telemetryDashMat: new THREE.LineDashedMaterial({ color: pal.edgeAccent, dashSize: 0.72, gapSize: 0.52, transparent: true, opacity: 0.54 }),
+    telemetryDashMat: new THREE.LineDashedMaterial({ color: pal.edgeAccent, dashSize: 0.72, gapSize: 0.52, transparent: true, opacity: isDark() ? 0.54 : 0.68 }),
     makeGlowMat,
   };
 
@@ -3140,6 +3140,7 @@ export function initCityFlight(): void {
     mats.edgeMat.color.setHex(pal.edgePrimary);
     mats.accentEdgeMat.color.setHex(pal.edgeAccent);
     mats.subtleEdgeMat.color.setHex(pal.edgeSubtle);
+    mats.subtleEdgeMat.opacity = dark ? 0.24 : 0.42;
 
     for (const ce of cityEntries) {
       ce.mats.fillMat.color.setHex(pal.buildingBase);
@@ -3154,6 +3155,7 @@ export function initCityFlight(): void {
       ce.mats.edgeMat.color.setHex(pal.edgePrimary);
       ce.mats.accentEdgeMat.color.setHex(pal.edgeAccent);
       ce.mats.subtleEdgeMat.color.setHex(pal.edgeSubtle);
+      ce.mats.subtleEdgeMat.opacity = dark ? 0.24 : 0.42;
       ce.mats.mistMat.color.setHex(pal.fog);
       ce.mats.glowMat.color.setHex(pal.edgePrimary);
       for (const sf of ce.mats.shaderFades) {
@@ -3178,12 +3180,15 @@ export function initCityFlight(): void {
     for (const cc of curtainClouds) cc.mat.color.setHex(dark ? cc.darkHex : cc.lightHex);
     mats.goldMat.color.setHex(pal.goldFoil);
     mats.goldMat.emissive.setHex(pal.goldFoil);
+    mats.goldMat.metalness = dark ? 0.84 : 0.4;
+    mats.goldMat.emissiveIntensity = dark ? 0.14 : 0.24;
     mats.solarMat.color.setHex(pal.solarPanel);
     mats.solarMat.emissive.setHex(pal.solarGrid);
     mats.solarGridMat.color.setHex(pal.solarGrid);
     mats.dishMat.color.setHex(pal.dish);
     mats.asteroidMat.color.setHex(pal.asteroid);
     mats.telemetryDashMat.color.setHex(pal.edgeAccent);
+    mats.telemetryDashMat.opacity = dark ? 0.54 : 0.68;
     starLayerSmall.mat.color.setHex(pal.starPrimary);
     starLayerBright.mat.color.setHex(pal.starBright);
     for (const c of clouds) c.mat.color.setHex(pal.cloudTint);
@@ -3596,7 +3601,7 @@ function getShowcasePalette(preset: CityDesignPresetId, dark: boolean): Showcase
           metalness: 0.28, roughness: 0.2, emissiveBoost: 0.24,
         }
       : {
-          bgFog: 0xf4f6fa,
+          bgFog: 0xedf2f7,
           ambient: 0xffffff, ambientInt: 1.05,
           hemiSky: 0xffffff, hemiGround: 0xcbd5e1, hemiInt: 0.95,
           keyColor: 0xf0f9ff, keyInt: 0.92,
@@ -3668,7 +3673,7 @@ function getShowcasePalette(preset: CityDesignPresetId, dark: boolean): Showcase
           metalness: 0.2, roughness: 0.42, emissiveBoost: 0.1,
         }
       : {
-          bgFog: 0xf4f6fa,
+          bgFog: 0xedf2f7,
           ambient: 0xffffff, ambientInt: 1.0,
           hemiSky: 0xffffff, hemiGround: 0x94a3b8, hemiInt: 0.9,
           keyColor: 0xffffff, keyInt: 0.9,

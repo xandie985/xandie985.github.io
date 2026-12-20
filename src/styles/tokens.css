@@ -5,33 +5,36 @@
 
 :root {
   /* Raw light palette */
-  --bg-light: #f4f6fa;
+  --bg-light: #edf2f7;
   --surface-light: #ffffff;
-  --surface-elevated-light: #eaf0f6;
-  --surface-glass-light: rgba(255, 255, 255, 0.93);
-  --border-light: rgba(15, 23, 42, 0.14);
+  --surface-elevated-light: #e5edf6;
+  --surface-glass-light: rgba(255, 255, 255, 0.96);
+  --surface-card-glass-light: rgba(255, 255, 255, 0.97);
+  --border-light: rgba(15, 23, 42, 0.16);
   --border-strong-light: rgba(15, 23, 42, 0.34);
-  --text-light: #0b1120;
-  --text-muted-light: #475569;
-  --accent-light: #0369a1;
+  --text-light: #0b1222;
+  --text-muted-light: #334155;
+  --accent-light: #025e94;
   --on-accent-light: #ffffff;
-  --accent-soft-light: rgba(3, 105, 161, 0.1);
-  --accent-2-light: #047857;
-  --accent-2-soft-light: rgba(4, 120, 87, 0.11);
-  --highlight-light: #b45309;
-  --highlight-soft-light: rgba(180, 83, 9, 0.11);
+  --accent-soft-light: rgba(2, 94, 148, 0.11);
+  --accent-2-light: #046c4e;
+  --accent-2-soft-light: rgba(4, 108, 78, 0.12);
+  --highlight-light: #9a3412;
+  --highlight-soft-light: rgba(180, 83, 9, 0.12);
   --grid-line-light: rgba(15, 23, 42, 0.055);
-  --glow-light: rgba(3, 105, 161, 0.1);
-  --glow-2-light: rgba(4, 120, 87, 0.08);
+  --glow-light: rgba(2, 132, 199, 0.16);
+  --glow-2-light: rgba(5, 150, 105, 0.11);
   --scrollbar-track-light: #e2e8f0;
   --scrollbar-thumb-light: #64748b;
-  --shadow-light: 0 12px 32px -12px rgba(15, 23, 42, 0.14);
+  --shadow-light: 0 14px 32px -12px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --card-shadow-light: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 22px -14px rgba(15, 23, 42, 0.15);
 
   /* Raw dark palette */
   --bg-dark: #070b12;
   --surface-dark: #0d1320;
   --surface-elevated-dark: #131b2c;
   --surface-glass-dark: rgba(7, 11, 18, 0.92);
+  --surface-card-glass-dark: rgba(13, 19, 32, 0.93);
   --border-dark: rgba(148, 163, 184, 0.18);
   --border-strong-dark: rgba(148, 163, 184, 0.38);
   --text-dark: #edf2f7;
@@ -49,12 +52,14 @@
   --scrollbar-track-dark: #0d1320;
   --scrollbar-thumb-dark: #6c7c93;
   --shadow-dark: 0 20px 44px -16px rgba(0, 0, 0, 0.65);
+  --card-shadow-dark: 0 1px 2px rgba(0, 0, 0, 0.25);
 
   /* Fallback tokens for browsers without light-dark() */
   --bg: var(--bg-light);
   --surface: var(--surface-light);
   --surface-elevated: var(--surface-elevated-light);
   --surface-glass: var(--surface-glass-light);
+  --surface-card-glass: var(--surface-card-glass-light);
   --border: var(--border-light);
   --border-strong: var(--border-strong-light);
   --text: var(--text-light);
@@ -72,12 +77,14 @@
   --scrollbar-track: var(--scrollbar-track-light);
   --scrollbar-thumb: var(--scrollbar-thumb-light);
   --shadow: var(--shadow-light);
+  --card-shadow: var(--card-shadow-light);
 
   @media (prefers-color-scheme: dark) {
     --bg: var(--bg-dark);
     --surface: var(--surface-dark);
     --surface-elevated: var(--surface-elevated-dark);
     --surface-glass: var(--surface-glass-dark);
+    --surface-card-glass: var(--surface-card-glass-dark);
     --border: var(--border-dark);
     --border-strong: var(--border-strong-dark);
     --text: var(--text-dark);
@@ -95,6 +102,7 @@
     --scrollbar-track: var(--scrollbar-track-dark);
     --scrollbar-thumb: var(--scrollbar-thumb-dark);
     --shadow: var(--shadow-dark);
+    --card-shadow: var(--card-shadow-dark);
   }
 
   @supports (color: light-dark(white, black)) {
@@ -102,6 +110,7 @@
     --surface: light-dark(var(--surface-light), var(--surface-dark));
     --surface-elevated: light-dark(var(--surface-elevated-light), var(--surface-elevated-dark));
     --surface-glass: light-dark(var(--surface-glass-light), var(--surface-glass-dark));
+    --surface-card-glass: light-dark(var(--surface-card-glass-light), var(--surface-card-glass-dark));
     --border: light-dark(var(--border-light), var(--border-dark));
     --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
     --text: light-dark(var(--text-light), var(--text-dark));
@@ -119,6 +128,7 @@
     --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
     --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
     --shadow: light-dark(var(--shadow-light), var(--shadow-dark));
+    --card-shadow: light-dark(var(--card-shadow-light), var(--card-shadow-dark));
   }
 
   /* MANDATORY: Keep base root color-scheme as light dark and reflect <meta> overrides */

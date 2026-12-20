@@ -4,9 +4,11 @@ import ProjectCard from './ProjectCard.astro';
 
 interface Props {
   projects: CollectionEntry<'projects'>[];
+  layout?: 'grid' | 'carousel';
 }
 
-const { projects } = Astro.props;
+const { projects, layout = 'grid' } = Astro.props;
+const isCarousel = layout === 'carousel';
 const categories = [
   'All',
   'Agents & LLMs',
@@ -16,7 +18,11 @@ const categories = [
 ] as const;
 ---
 
-<div class="project-catalog" data-project-catalog>
+<div
+  class={`project-catalog ${isCarousel ? 'project-catalog--carousel' : ''}`}
+  data-project-catalog
+  data-layout={layout}
+>
   <div class="filter-controls">
     <div class="filter-bar" role="group" aria-label="Filter projects by domain">
       {categories.map((cat) => (
@@ -31,22 +37,86 @@ const categories = [
       ))}
     </div>
 
-    <p class="filter-status mono tabular" aria-live="polite" data-filter-status>
-      Showing all {projects.length} projects.
-    </p>
+    <div class="filter-meta">
+      <p class="filter-status mono tabular" aria-live="polite" data-filter-status>
+        Showing all {projects.length} projects.
+      </p>
+      {isCarousel && (
+        <div class="carousel-controls" role="group" aria-label="Slide navigation">
+          <button
+            type="button"
+            class="carousel-btn"
+            data-carousel-prev
+            aria-label="Previous project"
+            disabled
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="carousel-btn"
+            data-carousel-next
+            aria-label="Next project"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18l6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+      )}
+    </div>
   </div>
 
-  <div class="projects-grid">
-    {projects.map((project) => (
-      <ProjectCard project={project} />
-    ))}
-  </div>
+  {isCarousel ? (
+    <div
+      class="projects-carousel"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Featured projects"
+      data-carousel-region
+    >
+      <div class="projects-viewport" data-carousel-viewport data-fade="right">
+        <div
+          class="projects-track"
+          tabindex="0"
+          role="group"
+          aria-label="Project slides"
+          data-carousel-track
+        >
+          {projects.map((project, idx) => (
+            <div
+              class="carousel-slide"
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${idx + 1} of ${projects.length}: ${project.data.title}`}
+              data-category={project.data.category}
+              data-slide-title={project.data.title}
+            >
+              <ProjectCard project={project} />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <p class="visually-hidden" role="status" aria-live="polite" data-carousel-status></p>
+      <nav class="carousel-markers" aria-label="Choose a project" data-carousel-markers></nav>
+    </div>
+  ) : (
+    <div class="projects-grid">
+      {projects.map((project) => (
+        <ProjectCard project={project} />
+      ))}
+    </div>
+  )}
 </div>
 
 <style>
   .project-catalog {
     display: grid;
-    gap: 1.5rem;
+    gap: 1.4rem;
+    min-inline-size: 0;
   }
 
   .filter-controls {
@@ -61,6 +131,13 @@ const categories = [
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+  }
+
+  .filter-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
   }
 
   .filter-status {
@@ -95,6 +172,7 @@ const categories = [
     font-weight: 600;
   }
 
+  /* Grid Mode (/projects/) */
   .projects-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
@@ -104,36 +182,375 @@ const categories = [
   .projects-grid :global([hidden]) {
     display: none;
   }
+
+  /* Carousel Mode (Home 3x1 + peeking edge-fading 4th card) */
+  .carousel-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .carousel-btn {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease, opacity 0.16s ease;
+  }
+
+  .carousel-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+    background-color: var(--accent-soft);
+  }
+
+  .carousel-btn:disabled {
+    opacity: 0.36;
+    cursor: not-allowed;
+  }
+
+  .projects-carousel {
+    display: grid;
+    gap: 0.9rem;
+    min-inline-size: 0;
+  }
+
+  .projects-viewport {
+    position: relative;
+    min-inline-size: 0;
+  }
+
+  .projects-viewport[data-fade="right"] {
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 76%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 76%, transparent 100%);
+  }
+
+  .projects-viewport[data-fade="both"] {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 78%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 78%, transparent 100%);
+  }
+
+  .projects-viewport[data-fade="left"] {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 100%);
+  }
+
+  .projects-viewport[data-fade="none"] {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .projects-track {
+    display: flex;
+    align-items: stretch;
+    gap: 1.25rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    touch-action: manipulation;
+    scrollbar-width: none;
+    padding-block: 0.25rem 0.65rem;
+    padding-inline: 0.125rem;
+  }
+
+  .projects-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .projects-track {
+      scroll-behavior: smooth;
+    }
+  }
+
+  .carousel-slide {
+    display: flex;
+    flex: 0 0 86%;
+    scroll-snap-align: start;
+    min-inline-size: 0;
+  }
+
+  .carousel-slide[hidden] {
+    display: none;
+  }
+
+  .carousel-slide > :global(.project-card) {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .projects-track :global(.card-summary) {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  @media (min-width: 700px) {
+    .carousel-slide {
+      flex: 0 0 calc((100% - 2 * 1.25rem) / 2.35);
+    }
+  }
+
+  @media (min-width: 1100px) {
+    .carousel-slide {
+      flex: 0 0 calc((100% - 3 * 1.25rem) / 3.48);
+    }
+  }
+
+  .carousel-markers {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.15rem;
+  }
+
+  .carousel-markers:empty {
+    display: none;
+  }
+
+  .carousel-markers :global(.carousel-marker) {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 0.5rem 0.25rem;
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .carousel-markers :global(.carousel-marker::before) {
+    content: "";
+    display: block;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 999px;
+    background-color: var(--border-strong);
+    transition: inline-size 0.18s ease, background-color 0.18s ease;
+  }
+
+  .carousel-markers :global(.carousel-marker:hover::before) {
+    background-color: var(--accent);
+  }
+
+  .carousel-markers :global(.carousel-marker[aria-current="true"]::before) {
+    inline-size: 1.65rem;
+    background-color: var(--accent);
+  }
 </style>
 
 <script>
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
   document.querySelectorAll<HTMLElement>('[data-project-catalog]').forEach((catalog) => {
     const buttons = Array.from(catalog.querySelectorAll<HTMLButtonElement>('[data-filter]'));
-    const cards = Array.from(catalog.querySelectorAll<HTMLElement>('[data-category]'));
     const status = catalog.querySelector<HTMLElement>('[data-filter-status]');
+    const isCarousel = catalog.dataset.layout === 'carousel';
+
+    if (!isCarousel) {
+      const cards = Array.from(catalog.querySelectorAll<HTMLElement>('[data-category]'));
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const selected = btn.dataset.filter ?? 'All';
+          buttons.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+          let visibleCount = 0;
+          cards.forEach((card) => {
+            const matches = selected === 'All' || card.dataset.category === selected;
+            card.hidden = !matches;
+            if (matches) visibleCount += 1;
+          });
+          if (status) {
+            status.textContent =
+              selected === 'All'
+                ? `Showing all ${visibleCount} projects.`
+                : `Showing ${visibleCount} ${visibleCount === 1 ? 'project' : 'projects'} in ${selected}.`;
+          }
+        });
+      });
+      return;
+    }
+
+    const viewport = catalog.querySelector<HTMLElement>('[data-carousel-viewport]');
+    const track = catalog.querySelector<HTMLElement>('[data-carousel-track]');
+    const prevBtn = catalog.querySelector<HTMLButtonElement>('[data-carousel-prev]');
+    const nextBtn = catalog.querySelector<HTMLButtonElement>('[data-carousel-next]');
+    const markersNav = catalog.querySelector<HTMLElement>('[data-carousel-markers]');
+    const liveStatus = catalog.querySelector<HTMLElement>('[data-carousel-status]');
+    const slides = Array.from(catalog.querySelectorAll<HTMLElement>('.carousel-slide'));
+
+    if (!viewport || !track || !prevBtn || !nextBtn || !markersNav) return;
+
+    const getVisibleSlides = () => slides.filter((s) => !s.hidden);
+    let lastSettledIdx = 0;
+    let rafId = 0;
+    let settleTimer = 0;
+
+    const getStep = () => {
+      const vis = getVisibleSlides();
+      if (vis.length < 2) return vis[0]?.getBoundingClientRect().width ?? 320;
+      return Math.max(1, vis[1].offsetLeft - vis[0].offsetLeft);
+    };
+
+    const getCurrentIndex = () => {
+      const vis = getVisibleSlides();
+      if (!vis.length) return 0;
+      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+      if (track.scrollLeft >= maxScroll - 4 && maxScroll > 2) return vis.length - 1;
+      const trackStart = track.scrollLeft;
+      let best = 0;
+      let bestDist = Infinity;
+      vis.forEach((slide, i) => {
+        const dist = Math.abs(slide.offsetLeft - trackStart);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = i;
+        }
+      });
+      return best;
+    };
+
+    const updateFade = () => {
+      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+      if (maxScroll <= 4) {
+        viewport.dataset.fade = 'none';
+        return;
+      }
+      const atStart = track.scrollLeft <= 4;
+      const atEnd = track.scrollLeft >= maxScroll - 4;
+      if (atStart) viewport.dataset.fade = 'right';
+      else if (atEnd) viewport.dataset.fade = 'left';
+      else viewport.dataset.fade = 'both';
+    };
+
+    const updateActiveMarker = (idx: number) => {
+      const markers = Array.from(markersNav.querySelectorAll<HTMLButtonElement>('.carousel-marker'));
+      markers.forEach((m, i) => {
+        if (i === idx) m.setAttribute('aria-current', 'true');
+        else m.removeAttribute('aria-current');
+      });
+    };
+
+    const rebuildMarkers = () => {
+      const vis = getVisibleSlides();
+      markersNav.innerHTML = '';
+      if (vis.length <= 1) return;
+      vis.forEach((slide, i) => {
+        const title = slide.dataset.slideTitle ?? `project ${i + 1}`;
+        slide.setAttribute('aria-label', `${i + 1} of ${vis.length}: ${title}`);
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'carousel-marker';
+        dot.setAttribute('aria-label', `Go to project ${i + 1}: ${title}`);
+        dot.addEventListener('click', () => {
+          track.scrollTo({
+            left: slide.offsetLeft,
+            behavior: reducedMotion.matches ? 'auto' : 'smooth',
+          });
+          updateActiveMarker(i);
+        });
+        markersNav.appendChild(dot);
+      });
+    };
+
+    const syncButtonsAndStatus = (announce: boolean) => {
+      const vis = getVisibleSlides();
+      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+      const canScroll = maxScroll > 4;
+      const atStart = !canScroll || track.scrollLeft <= 4;
+      const atEnd = !canScroll || track.scrollLeft >= maxScroll - 4;
+
+      const prevWasFocused = document.activeElement === prevBtn;
+      const nextWasFocused = document.activeElement === nextBtn;
+
+      prevBtn.disabled = atStart;
+      nextBtn.disabled = atEnd;
+
+      if (prevWasFocused && prevBtn.disabled && !nextBtn.disabled) nextBtn.focus();
+      if (nextWasFocused && nextBtn.disabled && !prevBtn.disabled) prevBtn.focus();
+
+      updateFade();
+      const idx = getCurrentIndex();
+      updateActiveMarker(idx);
+
+      if (announce && liveStatus && vis.length && idx !== lastSettledIdx) {
+        liveStatus.textContent = `Showing project ${idx + 1} of ${vis.length}: ${vis[idx].dataset.slideTitle ?? ''}`;
+      }
+      lastSettledIdx = idx;
+    };
+
+    prevBtn.addEventListener('click', () => {
+      track.scrollBy({
+        left: -getStep(),
+        behavior: reducedMotion.matches ? 'auto' : 'smooth',
+      });
+    });
+
+    nextBtn.addEventListener('click', () => {
+      track.scrollBy({
+        left: getStep(),
+        behavior: reducedMotion.matches ? 'auto' : 'smooth',
+      });
+    });
+
+    const hasScrollEnd = 'onscrollend' in window;
+
+    track.addEventListener(
+      'scroll',
+      () => {
+        if (!rafId) {
+          rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            updateFade();
+            updateActiveMarker(getCurrentIndex());
+          });
+        }
+        if (!hasScrollEnd) {
+          window.clearTimeout(settleTimer);
+          settleTimer = window.setTimeout(() => syncButtonsAndStatus(true), 120);
+        }
+      },
+      { passive: true }
+    );
+
+    if (hasScrollEnd) {
+      track.addEventListener('scrollend', () => syncButtonsAndStatus(true), { passive: true });
+    }
 
     buttons.forEach((btn) => {
       btn.addEventListener('click', () => {
         const selected = btn.dataset.filter ?? 'All';
-
-        buttons.forEach((b) => {
-          b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-        });
-
+        buttons.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
         let visibleCount = 0;
-        cards.forEach((card) => {
-          const matches = selected === 'All' || card.dataset.category === selected;
-          card.hidden = !matches;
+        slides.forEach((slide) => {
+          const matches = selected === 'All' || slide.dataset.category === selected;
+          slide.hidden = !matches;
           if (matches) visibleCount += 1;
         });
-
         if (status) {
           status.textContent =
             selected === 'All'
               ? `Showing all ${visibleCount} projects.`
               : `Showing ${visibleCount} ${visibleCount === 1 ? 'project' : 'projects'} in ${selected}.`;
         }
+        track.scrollTo({ left: 0, behavior: 'auto' });
+        lastSettledIdx = 0;
+        rebuildMarkers();
+        requestAnimationFrame(() => syncButtonsAndStatus(false));
       });
     });
+
+    window.addEventListener('resize', () => syncButtonsAndStatus(false), { passive: true });
+
+    rebuildMarkers();
+    syncButtonsAndStatus(false);
   });
 </script>

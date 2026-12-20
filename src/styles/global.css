@@ -76,9 +76,27 @@ body.has-city-flight {
 }
 
 body.has-city-flight .card {
-  background-color: color-mix(in srgb, var(--surface) 93%, transparent);
+  background-color: var(--surface-card-glass);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+}
+
+body.has-city-flight #projects,
+body.has-city-flight #skills,
+body.has-city-flight #writing {
+  background-color: color-mix(in oklab, var(--bg) 92%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+body.has-city-flight #contact {
+  background-color: var(--bg);
+}
+
+body.has-city-flight .contact-band {
+  background:
+    radial-gradient(75% 120% at 100% 0%, var(--glow) 0%, transparent 65%),
+    var(--surface);
 }
 
 body.has-city-flight .site-footer {
@@ -229,6 +247,7 @@ pre,
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  box-shadow: var(--card-shadow);
   transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
