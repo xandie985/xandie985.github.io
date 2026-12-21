@@ -402,14 +402,14 @@ export const EXPERIENCE: ExperienceItem[] = [
     logoAlt: 'National Chung Cheng University logo',
     highlights: [
       {
-        title: 'Real-Time Traffic Sign Detection',
+        title: 'Traffic Sign Recognition — Dataset Curation & CNN Training',
         detail:
-          'Selected among the top 0.003% of applicants; improved SSD-based traffic sign detection performance by 15% through dataset augmentation, hyperparameter tuning, and model optimization, and assisted on the published ',
+          'Selected among the top 0.03% of applicants; curated and preprocessed traffic sign datasets and supported CNN training and evaluation—applying rotation/translation data augmentation to improve generalization and reduce overfitting, running hyperparameter experiments (learning rate, batch size, epochs), diagnosing misclassifications via confusion matrices and accuracy/loss curves, and assisting on the published ',
         linkLabel: 'EJAS paper (Traffic Sign Detection and Recognition for Driving Assistance System)',
         linkUrl: 'https://scholarpublishing.org/journals/index.php/EJAS/article/view/7832',
       },
     ],
-    tags: ['Computer Vision', 'SSD', 'CNN', 'Data Augmentation'],
+    tags: ['Computer Vision', 'CNN', 'Data Augmentation', 'Python'],
   },
 ];
 
