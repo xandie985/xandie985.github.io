@@ -25,6 +25,8 @@ export interface ExperienceItem {
   highlights: {
     title: string;
     detail: string;
+    linkLabel?: string;
+    linkUrl?: string;
   }[];
   tags: string[];
 }
@@ -62,7 +64,7 @@ export const PROFILE = {
   name: 'Sandeep Kumar Kushwaha',
   handle: 'xandie985',
   monogram: 'SK',
-  role: 'AI Researcher',
+  role: 'AI Research Engineer',
   organization: 'Fondazione Bruno Kessler (FBK)',
   location: 'Trento, Italy',
   coordinates: 'TRENTO · 46.07°N 11.12°E',
@@ -106,8 +108,8 @@ export const SOCIAL_LINKS: SocialLink[] = [
   },
   {
     label: 'LinkedIn',
-    handle: 'in/xandie985',
-    url: 'https://www.linkedin.com/in/xandie985/',
+    handle: 'in/sxandie',
+    url: 'https://www.linkedin.com/in/sxandie/',
     kind: 'linkedin',
   },
   {
@@ -250,7 +252,7 @@ export const SKILL_GROUPS: SkillGroup[] = [
 
 export const EXPERIENCE: ExperienceItem[] = [
   {
-    role: 'AI Researcher',
+    role: 'AI Research Engineer',
     company: 'Fondazione Bruno Kessler (FBK)',
     location: 'Trento, Italy',
     period: 'Jan 2025 – Present',
@@ -402,7 +404,9 @@ export const EXPERIENCE: ExperienceItem[] = [
       {
         title: 'Real-Time Traffic Sign Detection',
         detail:
-          'Improved SSD-based traffic sign detection performance by 15% through dataset augmentation, hyperparameter tuning, and model optimization.',
+          'Selected among the top 0.003% of applicants; improved SSD-based traffic sign detection performance by 15% through dataset augmentation, hyperparameter tuning, and model optimization, and assisted on the published ',
+        linkLabel: 'EJAS paper (Traffic Sign Detection and Recognition for Driving Assistance System)',
+        linkUrl: 'https://scholarpublishing.org/journals/index.php/EJAS/article/view/7832',
       },
     ],
     tags: ['Computer Vision', 'SSD', 'CNN', 'Data Augmentation'],

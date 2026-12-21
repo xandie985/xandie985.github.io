@@ -20,7 +20,7 @@ const projects = (await getCollection('projects')).sort(
 );
 ---
 
-<BaseLayout title="Sandeep Kumar Kushwaha | AI Researcher & ML Engineer" bodyClass="has-city-flight">
+<BaseLayout title="Sandeep Kumar Kushwaha | AI Research Engineer & ML Engineer" bodyClass="has-city-flight">
   <CityFlightBackdrop slot="backdrop" />
   <!-- Hero Section -->
   <section class="section section--flush hero" data-city-anchor="hera">
@@ -203,6 +203,14 @@ const projects = (await getCollection('projects')).sort(
                 {job.highlights.map((item) => (
                   <li>
                     <strong>{item.title}:</strong> {item.detail}
+                    {item.linkUrl && item.linkLabel ? (
+                      <>
+                        <a href={item.linkUrl} target="_blank" rel="noopener noreferrer">
+                          {item.linkLabel}
+                        </a>
+                        .
+                      </>
+                    ) : null}
                   </li>
                 ))}
               </ul>
