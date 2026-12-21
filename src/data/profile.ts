@@ -279,7 +279,9 @@ export const EXPERIENCE: ExperienceItem[] = [
       {
         title: 'AISHGO / AIIA — Ground-Station Incident Assistant & Evaluation (ESA/DLR)',
         detail:
-          'Built the core LangGraph incident assistant in production at ESA ESTRACK & DLR Weilheim (~40 users; ~150 daily emails): expert routing, metadata auto-filtering, document/hallucination graders, query rewriting, multimodal PDF/image support, and a General Knowledge workflow over 5+ Weaviate sources (migrated from pgvector), plus autonomous incident-closure, similarity/correlation (near-vector search, LLM re-ranking, heat-map), email classifier, and GDPR anonymisation (regex + DSPy LLM) agents. Built multi-metric RAG (Qwen3-8B 87% vs gpt-oss-20B 76% and Llama-3.1-8B 70%) and PII (F1 0.95 emails / 0.93 phones on Label Studio) harnesses; assisted on Kubeflow/CronJob ingestion, Ollama upgrades (Mistral → Llama 3 → Qwen3/Gemma), FastAPI/React + Keycloak SSO, 6-node GPU K8s ops (H100/DGX Spark) for ESA/DLR flavours, and workshops. Work presented at SpaceOps 2025.',
+          'Built the core LangGraph incident assistant in production at ESA ESTRACK & DLR Weilheim (~40 users; ~150 daily emails): expert routing, metadata auto-filtering, document/hallucination graders, query rewriting, multimodal PDF/image support, and a General Knowledge workflow over 5+ Weaviate sources (migrated from pgvector), plus autonomous incident-closure, similarity/correlation (near-vector search, LLM re-ranking, heat-map), email classifier, and GDPR anonymisation (regex + DSPy LLM) agents. Built multi-metric RAG (Qwen3-8B 87% vs gpt-oss-20B 76% and Llama-3.1-8B 70%) and PII (F1 0.95 emails / 0.93 phones on Label Studio) harnesses; assisted on Kubeflow/CronJob ingestion, Ollama upgrades (Mistral → Llama 3 → Qwen3/Gemma), FastAPI/React + Keycloak SSO, 6-node GPU K8s ops (H100/DGX Spark) for ESA/DLR flavours, and workshops. Work presented at ',
+        linkLabel: 'SpaceOps 2025 (Innovating Space Operations with AI: The AISHGO Project)',
+        linkUrl: 'https://publications.spaceops.org/2025/0049',
       },
       {
         title: 'Open Source — DSIPTS, pytorch-forecasting v2 & sktime',
