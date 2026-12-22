@@ -10,6 +10,8 @@ export interface SocialLink {
 export interface SkillGroup {
   domain: string;
   code: string;
+  /** Cluster colour, as a hue angle. */
+  hue: number;
   items: string[];
 }
 
@@ -58,6 +60,8 @@ export interface WritingItem {
   platform: string;
   date: string;
   url: string;
+  /** Short takeaways shown in the popup window. */
+  points: string[];
 }
 
 export const PROFILE = {
@@ -126,78 +130,115 @@ export const SOCIAL_LINKS: SocialLink[] = [
   },
 ];
 
+/** Related tools sit in one cluster, and clusters are kept close in size so the map fills evenly. */
 export const SKILL_GROUPS: SkillGroup[] = [
   {
-    domain: 'AI & ML',
-    code: 'SYS-01',
+    domain: 'LLMs & Agents',
+    code: 'llm',
+    hue: 285,
     items: [
       'LLMs',
       'Agentic AI',
       'Multi-Agent Systems',
-      'RAG / GraphRAG',
-      'LLM Evaluation',
-      'Human-in-the-loop Agents',
-      'NLP',
-      'PEFT',
-      'Quantization',
-      'Fine-Tuning',
-      'Transformers',
-      'PII Detection',
-      'Federated Learning',
-      'Time-Series Analysis',
-      'Anomaly Detection',
-      'NER',
-      'Sentiment Analysis',
-      'Topic Modeling',
       'Generative AI',
-    ],
-  },
-  {
-    domain: 'Agentic AI & LLM Serving',
-    code: 'SYS-02',
-    items: [
+      'Human-in-the-loop Agents',
       'LangGraph',
       'LangChain',
       'MCP',
       'AG-UI',
       'DSPy',
-      'Langfuse',
-      'LangSmith',
-      'Guardrails',
-      'llama.cpp',
-      'llama-swap',
-      'Ollama',
+    ],
+  },
+  {
+    domain: 'Retrieval & Data',
+    code: 'data',
+    hue: 200,
+    items: [
+      'RAG / GraphRAG',
+      'Neo4j + Cypher',
+      'Weaviate',
+      'PostgreSQL (CloudNativePG, PostgREST)',
+      'MongoDB',
+      'Redis',
+      'MinIO',
+      'RabbitMQ',
+      'Databricks',
+      'ETL',
+    ],
+  },
+  {
+    domain: 'Models & Tuning',
+    code: 'model',
+    hue: 330,
+    items: [
+      'Transformers',
+      'Fine-Tuning',
+      'PEFT',
+      'Quantization',
+      'BERT',
+      'RoBERTa',
+      'Llama',
       'Qwen3',
       'Gemma',
       'gpt-oss',
-      'Llama',
+      'Federated Learning',
     ],
   },
   {
-    domain: 'ML Frameworks & Libraries',
-    code: 'SYS-03',
+    domain: 'Serving & Observability',
+    code: 'serve',
+    hue: 165,
+    items: [
+      'llama.cpp',
+      'llama-swap',
+      'Ollama',
+      'LLM Evaluation',
+      'Guardrails',
+      'Langfuse',
+      'LangSmith',
+      'Prometheus',
+      'Grafana',
+      'Loki',
+      'Tempo',
+    ],
+  },
+  {
+    domain: 'Language & Time Series',
+    code: 'signal',
+    hue: 45,
+    items: [
+      'NLP',
+      'NER',
+      'Sentiment Analysis',
+      'Topic Modeling',
+      'PII Detection',
+      'Time-Series Analysis',
+      'Anomaly Detection',
+      'sktime',
+      'PyTorch Forecasting',
+      'DSIPTS',
+    ],
+  },
+  {
+    domain: 'ML Libraries & Lifecycle',
+    code: 'ml',
+    hue: 20,
     items: [
       'PyTorch',
       'PyTorch Lightning',
-      'PyTorch Forecasting',
-      'sktime',
-      'DSIPTS',
       'Scikit-learn',
       'CatBoost',
       'Flower',
-      'BERT',
-      'RoBERTa',
-      'FastAPI',
-      'Flask',
-      'Celery',
-      'Dash',
-      'Next.js',
       'MLflow',
+      'DVC',
+      'Label Studio',
+      'Kubeflow',
     ],
   },
   {
-    domain: 'MLOps, DevOps & Cloud',
-    code: 'SYS-04',
+    domain: 'Platform & DevOps',
+    code: 'ops',
+    hue: 245,
     items: [
       'Kubernetes',
       'Helm',
@@ -205,7 +246,6 @@ export const SKILL_GROUPS: SkillGroup[] = [
       'Kustomize',
       'k3s',
       'k9s',
-      'Kubeflow',
       'Vault',
       'Docker',
       'docker-compose',
@@ -214,39 +254,29 @@ export const SKILL_GROUPS: SkillGroup[] = [
       'GCP',
       'GitHub Actions',
       'GitLab CI',
-      'Prometheus',
-      'Grafana',
-      'Loki',
-      'Tempo',
+    ],
+  },
+  {
+    domain: 'Code & APIs',
+    code: 'code',
+    hue: 130,
+    items: [
+      'Python',
+      'Java',
+      'C++',
+      'C',
+      'FastAPI',
+      'Flask',
+      'Celery',
+      'Dash',
+      'Next.js',
+      'REST APIs',
       'Git',
       'Ruff',
       'pre-commit',
-    ],
-  },
-  {
-    domain: 'Data & Tools',
-    code: 'SYS-05',
-    items: [
-      'PostgreSQL (CloudNativePG, PostgREST)',
-      'Neo4j + Cypher',
-      'Weaviate',
-      'MinIO',
-      'MongoDB',
-      'Databricks',
-      'Redis',
-      'RabbitMQ',
-      'DVC',
-      'Label Studio',
-      'REST APIs',
-      'ETL',
-      'Sphinx',
       'uv',
+      'Sphinx',
     ],
-  },
-  {
-    domain: 'Programming Languages',
-    code: 'SYS-06',
-    items: ['Python', 'Java', 'C++', 'C'],
   },
 ];
 
@@ -488,6 +518,12 @@ export const WRITING: WritingItem[] = [
     platform: 'Medium',
     date: 'Jul 2026',
     url: 'https://medium.com/@sandeepkumar998855/choosing-the-right-pdf-to-markdown-tool-for-llms-a-head-to-head-comparison-docling-unstrucutred-696d53d78e0c',
+    points: [
+      'Docling, Unstructured and PyMuPDF4LLM are compared on an official university admissions PDF.',
+      'Docling kept the most text and was the only one to rebuild the summary table, at about 20 s per run.',
+      'Unstructured was the fastest at about 2.5 s and pre-splits text into elements, but flattens tables.',
+      'PyMuPDF4LLM dropped bullet points and broke links, so it is risky where every line matters.',
+    ],
   },
   {
     title: '500 Million Farmers, One Fragile Phone Line',
@@ -496,6 +532,12 @@ export const WRITING: WritingItem[] = [
     platform: 'Medium',
     date: 'Jun 2026',
     url: 'https://medium.com/@sandeepkumar998855/when-the-helpline-gave-up-on-indian-farmers-328760aeeada',
+    points: [
+      'Helplines and cloud apps fail where the farmer stands: in a field with little or no signal.',
+      'The fix is to move the knowledge onto the phone the farmer already carries.',
+      'Three constraints shape the design: a small model, fully offline, and facts grounded rather than generated.',
+      'Kisan-Sathi runs end to end in airplane mode, with voice input in the farmer’s own language.',
+    ],
   },
   {
     title: 'Timeless Wisdom from a 19-Year Machine Learning Veteran',
@@ -504,6 +546,12 @@ export const WRITING: WritingItem[] = [
     platform: 'Medium',
     date: 'Sep 2025',
     url: 'https://medium.com/@sandeepkumar998855/timeless-wisdom-from-a-19-year-machine-learning-veteran-20b42736f12f',
+    points: [
+      'Distilled from a Reddit AMA with a practitioner who has 19 years in machine learning.',
+      'Data and features come first, then evaluation, and only then model choice and tuning.',
+      'MLOps is far more than serving: architecture, safe model updates and rollback.',
+      'What stands out in hiring is attention to detail: digging into the last 10% of errors.',
+    ],
   },
   {
     title: 'Scaling in Time Series Forecasting: The Ultimate Guide',
@@ -512,6 +560,12 @@ export const WRITING: WritingItem[] = [
     platform: 'Medium',
     date: 'Sep 2025',
     url: 'https://medium.com/@sandeepkumar998855/scaling-in-time-series-forecasting-the-ultimate-guide-e9455d496cf6',
+    points: [
+      'Scaling helps neural networks converge faster and keeps gradients stable.',
+      'StandardScaler is the usual default; MinMaxScaler and RobustScaler suit bounded or outlier-heavy data.',
+      'Fit the scaler on training data only, to avoid leaking the future.',
+      'Scaling the target is the exception: after a log transform, correct the bias when inverting.',
+    ],
   },
   {
     title: 'OpenAI vs. Claude: Comparison of Prompt Caching in GPT-4o and Claude 3.5',
@@ -520,6 +574,12 @@ export const WRITING: WritingItem[] = [
     platform: 'Medium',
     date: 'Oct 2024',
     url: 'https://medium.com/@sandeepkumar998855/openai-vs-claude-comparison-of-prompt-caching-in-gpt-4o-and-claude-3-5-2e37a85e0c42',
+    points: [
+      'Prompt caching reuses input tokens across calls to cut cost and latency.',
+      'At the time of writing, OpenAI applied it automatically, with up to 50% off cached input.',
+      'Claude offered up to 90% savings, with an extra cost for writing to the cache.',
+      'Pick by need: easy integration points to OpenAI, long repeated prompts to Claude.',
+    ],
   },
   {
     title: 'Demystifying Large Language Models (LLMs): an Introductory Exploration',
@@ -528,6 +588,12 @@ export const WRITING: WritingItem[] = [
     platform: 'Medium',
     date: 'Jun 2024',
     url: 'https://medium.com/@sandeepkumar998855/demystifying-large-language-models-llms-an-introductary-exploration-69f6d249a781',
+    points: [
+      'A walk-through of Andrej Karpathy’s one-hour introduction to large language models.',
+      'A model is essentially two files: its parameters and the code that runs them.',
+      'Next-word prediction builds the base model; fine-tuning turns it into an assistant.',
+      'Open problems include interpretability, security and ethics.',
+    ],
   },
   {
     title: 'Insights into Indian Electoral Bonds 2019–2024',
@@ -536,6 +602,11 @@ export const WRITING: WritingItem[] = [
     platform: 'Medium',
     date: 'Mar 2024',
     url: 'https://medium.com/@sandeepkumar998855/insights-into-indian-electoral-bonds-2019-2024-830befc8d910',
+    points: [
+      'Explains what electoral bonds were: a way to donate to Indian political parties without naming the donor.',
+      'Follows the timeline from 2017 to February 2024, when the Supreme Court struck the scheme down.',
+      'Explores the released disclosure data for both donor companies and receiving parties.',
+    ],
   },
   {
     title: 'Large Language Model (LLM) productionization',
@@ -544,5 +615,11 @@ export const WRITING: WritingItem[] = [
     platform: 'Medium',
     date: 'Mar 2024',
     url: 'https://medium.com/@sandeepkumar998855/large-language-model-llm-productionization-a8f1442c5f0e',
+    points: [
+      'Covers the hard parts: hallucinations, data provenance, tuning and serving at scale.',
+      'Start with a focused use case that you can actually evaluate.',
+      'Protect private data, constrain prompts, split problems up and keep a human in the loop.',
+      'Production work spans ML, software, product and design, not one role.',
+    ],
   },
 ];

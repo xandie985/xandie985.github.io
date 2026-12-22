@@ -1,7 +1,9 @@
 import {
   siAnthropic,
+  siAtlassian,
   siC,
   siCelery,
+  siConfluence,
   siCplusplus,
   siCss,
   siDatabricks,
@@ -24,6 +26,7 @@ import {
   siHtml5,
   siHuggingface,
   siJavascript,
+  siJira,
   siK3s,
   siKeycloak,
   siKubernetes,
@@ -267,6 +270,9 @@ const ICON_MAP: Record<string, TechIconData> = {
   tailwindcss: fromSimpleIcon(siTailwindcss),
   anthropic: fromSimpleIcon(siAnthropic),
   opentelemetry: fromSimpleIcon(siOpentelemetry),
+  'atlassian forge': fromSimpleIcon(siAtlassian),
+  jira: fromSimpleIcon(siJira),
+  confluence: fromSimpleIcon(siConfluence),
 
   // Custom crisp glyphs for niche AI/ML/Data concepts & tools
   aws: GLYPHS.cloud,
@@ -326,6 +332,7 @@ const ICON_MAP: Record<string, TechIconData> = {
   'relate db': GLYPHS.db,
   'relate graph db': GLYPHS.db,
   cypher: GLYPHS.nodes,
+  'teamwork graph': GLYPHS.nodes,
   'label studio': GLYPHS.eye,
   ocr: GLYPHS.eye,
   dicom: GLYPHS.eye,

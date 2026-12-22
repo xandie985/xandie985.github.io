@@ -1,0 +1,137 @@
+---
+import type { WritingItem } from '../data/profile';
+import CaseDialog from './CaseDialog.astro';
+
+interface Props {
+  posts: WritingItem[];
+}
+
+const { posts } = Astro.props;
+const notes = posts.map((post, i) => ({ ...post, id: `note-${i + 1}` }));
+---
+
+<div data-dialog-root>
+  <div class="writing-grid">
+    {notes.map((post) => (
+      <article class="card write-card reveal" data-dialog-id={post.id}>
+        <div class="write-meta-row">
+          <span class="mono write-meta">{post.platform}</span>
+          <span class="mono write-meta tabular">{post.date}</span>
+        </div>
+        <h3 class="write-title">
+          <a href={post.url} target="_blank" rel="noopener noreferrer">
+            {post.title}
+          </a>
+        </h3>
+        <p class="write-summary">{post.summary}</p>
+        <a
+          class="write-link mono"
+          href={post.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-dialog-ignore
+        >
+          Read article <span aria-hidden="true">↗</span>
+        </a>
+      </article>
+    ))}
+  </div>
+
+  <CaseDialog noun="article" />
+
+  {notes.map((post) => (
+    <template
+      data-case-template={post.id}
+      data-case-title={post.title}
+      data-case-href={post.url}
+      data-case-link-label={`Read on ${post.platform} ↗`}
+    >
+      <header class="case-dialog__header">
+        <div class="case-dialog__row">
+          <span class="pill pill--accent">{post.platform}</span>
+          <span class="mono case-dialog__year tabular">{post.date}</span>
+        </div>
+        <h2 class="case-dialog__title">{post.title}</h2>
+        <p class="case-dialog__summary">{post.summary}</p>
+      </header>
+      <div class="prose">
+        <h2>Key points</h2>
+        <ul>
+          {post.points.map((point) => (
+            <li>{point}</li>
+          ))}
+        </ul>
+      </div>
+      <div class="case-dialog__row">
+        <a class="btn btn--primary" href={post.url} target="_blank" rel="noopener noreferrer">
+          Read the full article <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </template>
+  ))}
+</div>
+
+<style>
+  .writing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 1.1rem;
+  }
+
+  .write-card {
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    cursor: pointer;
+  }
+
+  .write-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .write-meta {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .write-title {
+    font-size: 1.06rem;
+    font-weight: 700;
+  }
+
+  .write-summary {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+
+  .write-title a {
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .write-title a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+
+  .write-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-block-size: 2.5rem;
+    margin-block-start: auto;
+    padding-block-start: 0.25rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .write-link:hover {
+    color: var(--text);
+  }
+</style>

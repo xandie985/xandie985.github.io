@@ -20,7 +20,7 @@ const badgeTone =
         : '';
 ---
 
-<article class="card project-card reveal" data-category={category}>
+<article class="card project-card reveal" data-category={category} data-dialog-id={project.id}>
   <div class="card-top">
     <span class={`pill ${badgeTone}`}>{category}</span>
     <span class="mono card-year tabular">{year}</span>
@@ -89,6 +89,7 @@ const badgeTone =
     gap: 1rem;
     padding: 1.4rem;
     position: relative;
+    cursor: pointer;
   }
 
   .card-top {

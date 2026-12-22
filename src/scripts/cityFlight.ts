@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { canDragCity } from './dragZone';
+import { createHeraScene } from './heraScene';
+import { addKit, bakeStatic, kitModel, type KitName } from './cityKit';
+import { buildCityEdge, CORE_LIGHT, type KeepClear } from './cityEdge';
 
 export type CityId =
   | 'hera'
@@ -134,10 +138,6 @@ interface Palette {
   windowEmissive: number;
   windowBaseIntensity: number;
   goldFoil: number;
-  solarPanel: number;
-  solarGrid: number;
-  dish: number;
-  asteroid: number;
   starPrimary: number;
   starBright: number;
   cloudTint: number;
@@ -165,16 +165,12 @@ const DARK_PALETTE: Palette = {
   roofBase: 0x24436b,
   groundBase: 0x0c1728,
   waterBase: 0x0d4570,
-  edgePrimary: 0x38bdf8,
-  edgeAccent: 0x34d399,
+  edgePrimary: 0x6b9bc7,
+  edgeAccent: 0x6aa9a0,
   edgeSubtle: 0x456e9c,
   windowEmissive: 0x7dd3fc,
   windowBaseIntensity: 0.16,
   goldFoil: 0xd4a44a,
-  solarPanel: 0x142c5c,
-  solarGrid: 0x60a5fa,
-  dish: 0xd9e4f1,
-  asteroid: 0x6e7888,
   starPrimary: 0xdbeafe,
   starBright: 0xf8fafc,
   cloudTint: 0xcbe2ff,
@@ -208,10 +204,6 @@ const LIGHT_PALETTE: Palette = {
   windowEmissive: 0x0284c7,
   windowBaseIntensity: 0.14,
   goldFoil: 0xeab308,
-  solarPanel: 0x1d4ed8,
-  solarGrid: 0x93c5fd,
-  dish: 0xf1f5f9,
-  asteroid: 0x64748b,
   starPrimary: 0x64748b,
   starBright: 0x025e94,
   cloudTint: 0xffffff,
@@ -223,7 +215,7 @@ const LIGHT_PALETTE: Palette = {
   beacon: 0xdc2626,
 };
 
-type IlluminableKind = 'building' | 'accent' | 'window' | 'gold' | 'solar' | 'beacon';
+type IlluminableKind = 'building' | 'accent' | 'window' | 'gold' | 'beacon';
 
 interface IlluminableEntry {
   anchor: THREE.Vector3;
@@ -298,11 +290,6 @@ interface SharedMaterials {
   glowMat?: THREE.MeshBasicMaterial;
   goldMat: THREE.MeshStandardMaterial;
   busFrameMat: THREE.MeshStandardMaterial;
-  solarMat: THREE.MeshStandardMaterial;
-  solarGridMat: THREE.LineBasicMaterial;
-  dishMat: THREE.MeshStandardMaterial;
-  thrusterMat: THREE.MeshStandardMaterial;
-  asteroidMat: THREE.MeshStandardMaterial;
   telemetryDashMat: THREE.LineDashedMaterial;
   makeGlowMat: (colorHex: number, baseInt: number, metalness?: number, roughness?: number) => THREE.MeshStandardMaterial;
 }
@@ -664,6 +651,7 @@ function addRidgeLines(
   seed: number
 ) {
   const fx = ctx.fx!;
+  g.userData.mountain = true;
   const rand = mulberry32(seed);
   const segs: Array<[THREE.Vector3, THREE.Vector3]> = [];
   for (let L = 0; L < layers; L++) {
@@ -1135,13 +1123,19 @@ function addGlassVault(
   geo.rotateZ(Math.PI / 2);
   const vault = new THREE.Mesh(geo, mats.glassMat);
   vg.add(vault);
+  for (const end of [-1, 1]) {
+    const gable = new THREE.Mesh(new THREE.CircleGeometry(r, 16, 0, Math.PI), mats.glassMat);
+    gable.rotation.y = Math.PI / 2;
+    gable.position.x = (end * len) / 2;
+    vg.add(gable);
+  }
   const ribPts: number[] = [];
   const ribs = Math.max(3, Math.round(len / 0.7));
   for (let i = 0; i <= ribs; i++) {
     const xi = -len / 2 + (len * i) / ribs;
-    for (let k = 0; k < 10; k++) {
-      const a0 = (k / 10) * Math.PI;
-      const a1 = ((k + 1) / 10) * Math.PI;
+    for (let k = 0; k < 16; k++) {
+      const a0 = (k / 16) * Math.PI;
+      const a1 = ((k + 1) / 16) * Math.PI;
       ribPts.push(
         xi, r * Math.sin(a0), r * Math.cos(a0),
         xi, r * Math.sin(a1), r * Math.cos(a1)
@@ -1355,11 +1349,76 @@ function makeBaseMistTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function addWaterRibbon(group: THREE.Group, mats: SharedMaterials, points: THREE.Vector3[], width: number) {
+const FLOW_VERT = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+// River: streaks travel along the ribbon (uv.x is distance downstream). Lake: ripples spread outward.
+const FLOW_FRAG = `
+uniform float uOpacity;
+uniform float uTime;
+uniform float uStill;
+varying vec2 vUv;
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
+}
+void main() {
+  float a;
+  if (uStill > 0.5) {
+    vec2 c = vUv - 0.5;
+    float d = length(c) * 2.0;
+    float ring = sin(d * 24.0 - uTime * 1.8 + noise(c * 9.0) * 4.0);
+    a = smoothstep(0.7, 1.0, ring) * (1.0 - smoothstep(0.6, 1.0, d)) * 0.5;
+  } else {
+    float n = noise(vec2(vUv.x * 1.6 - uTime * 1.7, vUv.y * 7.0));
+    float n2 = noise(vec2(vUv.x * 3.1 - uTime * 2.6, vUv.y * 13.0 + 4.0));
+    float bank = smoothstep(0.0, 0.2, vUv.y) * smoothstep(1.0, 0.8, vUv.y);
+    a = (smoothstep(0.55, 0.9, n) * 0.75 + smoothstep(0.68, 0.95, n2) * 0.5) * bank;
+  }
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(0.62, 0.86, 1.0, a * uOpacity);
+}
+`;
+
+function addWaterFlow(group: THREE.Group, ctx: WaypointBuildContext, geo: THREE.BufferGeometry, still: boolean) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: { uOpacity: { value: 0.8 }, uTime: { value: 0 }, uStill: { value: still ? 1 : 0 } },
+    vertexShader: FLOW_VERT,
+    fragmentShader: FLOW_FRAG,
+  });
+  mat.userData.role = 'flow';
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData.water = true;
+  group.add(mesh);
+  ctx.shaderFades.push({ mat, base: 0.8 });
+  ctx.updaters.push((t, _dt, paused) => {
+    if (!paused) mat.uniforms.uTime.value = t;
+  });
+  return mesh;
+}
+
+function keepClear(group: THREE.Group, patch: KeepClear) {
+  ((group.userData.keepClear ??= []) as KeepClear[]).push(patch);
+}
+
+function addWaterRibbon(group: THREE.Group, ctx: WaypointBuildContext, points: THREE.Vector3[], width: number) {
+  const { mats } = ctx;
   const curve = new THREE.CatmullRomCurve3(points);
   const samples = curve.getPoints(36);
   const positions: number[] = [];
   const indices: number[] = [];
+  const uvs: number[] = [];
+  const length = curve.getLength();
   const bankPtsL: THREE.Vector3[] = [];
   const bankPtsR: THREE.Vector3[] = [];
 
@@ -1373,6 +1432,8 @@ function addWaterRibbon(group: THREE.Group, mats: SharedMaterials, points: THREE
     const l = p.clone().addScaledVector(n, w * 0.5);
     const r = p.clone().addScaledVector(n, -w * 0.5);
     positions.push(l.x, 0.04, l.z, r.x, 0.04, r.z);
+    uvs.push(t * length, 0, t * length, 1);
+    keepClear(group, { x: p.x, z: p.z, r: w * 0.5 + 0.45 });
     bankPtsL.push(new THREE.Vector3(l.x, 0.06, l.z));
     bankPtsR.push(new THREE.Vector3(r.x, 0.06, r.z));
     if (i < samples.length - 1) {
@@ -1384,7 +1445,11 @@ function addWaterRibbon(group: THREE.Group, mats: SharedMaterials, points: THREE
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  group.add(new THREE.Mesh(geo, mats.waterMat));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  const bed = new THREE.Mesh(geo, mats.waterMat);
+  bed.userData.water = true;
+  group.add(bed);
+  addWaterFlow(group, ctx, geo, false).position.y = 0.012;
   group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bankPtsL), mats.edgeMat));
   group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bankPtsR), mats.edgeMat));
 }
@@ -1458,260 +1523,6 @@ interface CloudEntry {
 }
 
 /* ------------------------------------------------------------------ */
-/* Hera spacecraft (deep space waypoint — unchanged mission hardware)  */
-/* ------------------------------------------------------------------ */
-
-function buildHeraSpacecraft(ctx: WaypointBuildContext): {
-  group: THREE.Group;
-  craft: THREE.Group;
-  cubesats: THREE.Group[];
-  didymosCenter: THREE.Vector3;
-  didymos: THREE.Mesh;
-  dimorphos: THREE.Mesh;
-  altimeterLine: THREE.Line;
-  waveRings: THREE.Mesh[];
-} {
-  const { mats, pal } = ctx;
-  const g = new THREE.Group();
-  const craft = new THREE.Group();
-  craft.position.set(0.8, -0.5, 0);
-  craft.scale.setScalar(0.96);
-  craft.rotation.set(0.2, -0.46, -0.1);
-
-  const busGeo = new THREE.BoxGeometry(3.4, 3.4, 3.6);
-  const busGlowMat = mats.goldMat.clone();
-  const bus = new THREE.Mesh(busGeo, busGlowMat);
-  bus.add(new THREE.LineSegments(new THREE.EdgesGeometry(busGeo), mats.accentEdgeMat));
-  craft.add(bus);
-  registerGlow(ctx, new THREE.Vector3(0.8, -0.5, 0), busGlowMat, 'gold', 0.14, 0.34, 18);
-
-  for (const sx of [-1.72, 1.72]) {
-    for (const sy of [-1.72, 1.72]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 3.74), mats.busFrameMat);
-      rail.position.set(sx, sy, 0);
-      craft.add(rail);
-    }
-  }
-  const louverGeo = new THREE.BoxGeometry(2.4, 1.9, 0.14);
-  const louver = new THREE.Mesh(louverGeo, mats.busFrameMat);
-  louver.position.set(0, 0, -1.86);
-  louver.add(new THREE.LineSegments(new THREE.EdgesGeometry(louverGeo), mats.edgeMat));
-  craft.add(louver);
-
-  const dishPts: THREE.Vector2[] = [];
-  for (let i = 0; i <= 14; i++) {
-    const r = (i / 14) * 1.48;
-    dishPts.push(new THREE.Vector2(r, r * r * 0.24));
-  }
-  const dishGeo = new THREE.LatheGeometry(dishPts, 32);
-  dishGeo.rotateX(Math.PI / 2);
-  const dish = new THREE.Mesh(dishGeo, mats.dishMat);
-  dish.position.set(0, 0.05, 1.88);
-  dish.add(new THREE.LineSegments(new THREE.EdgesGeometry(dishGeo, 28), mats.edgeMat));
-  craft.add(dish);
-
-  const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 0.45, 10), mats.busFrameMat);
-  horn.rotation.x = Math.PI / 2;
-  horn.position.set(0, 0.05, 2.86);
-  craft.add(horn);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2;
-    const pStart = new THREE.Vector3(Math.cos(a) * 1.28, 0.05 + Math.sin(a) * 1.28, 2.26);
-    const pEnd = new THREE.Vector3(0, 0.05, 2.85);
-    craft.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([pStart, pEnd]), mats.accentEdgeMat));
-  }
-
-  const waveRings: THREE.Mesh[] = [];
-  for (let i = 0; i < 3; i++) {
-    const ringGeo = new THREE.RingGeometry(0.45, 0.51, 32);
-    const rMat = new THREE.MeshBasicMaterial({
-      color: pal.edgePrimary,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.4,
-      depthWrite: false,
-    });
-    const rm = new THREE.Mesh(ringGeo, rMat);
-    rm.position.set(0, 0.05, 3.2 + i * 1.4);
-    craft.add(rm);
-    waveRings.push(rm);
-  }
-
-  const panelGlowMat = mats.solarMat.clone();
-  for (const dir of [-1, 1]) {
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.85, 12), mats.busFrameMat);
-    hub.rotation.z = Math.PI / 2;
-    hub.position.set(dir * 2.05, 0.05, 0);
-    craft.add(hub);
-
-    const yokePts = [
-      new THREE.Vector3(dir * 2.2, 0.05, 0),
-      new THREE.Vector3(dir * 3.1, 0.05, 0.9),
-      new THREE.Vector3(dir * 2.2, 0.05, 0),
-      new THREE.Vector3(dir * 3.1, 0.05, -0.9),
-    ];
-    craft.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(yokePts), mats.edgeMat));
-
-    for (let p = 0; p < 3; p++) {
-      const pw = 2.65;
-      const pd = 2.15;
-      const px = dir * (4.42 + p * 2.8);
-      const pGeo = new THREE.BoxGeometry(pw, 0.09, pd);
-      const panel = new THREE.Mesh(pGeo, panelGlowMat);
-      panel.position.set(px, 0.05, 0);
-      panel.add(new THREE.LineSegments(new THREE.EdgesGeometry(pGeo), mats.edgeMat));
-      craft.add(panel);
-
-      const gridPts: number[] = [];
-      for (let gx = -pw / 2 + 0.44; gx < pw / 2; gx += 0.44) {
-        gridPts.push(gx, 0.055, -pd / 2, gx, 0.055, pd / 2);
-        gridPts.push(gx, -0.055, -pd / 2, gx, -0.055, pd / 2);
-      }
-      for (let gz = -pd / 2 + 0.54; gz < pd / 2; gz += 0.54) {
-        gridPts.push(-pw / 2, 0.055, gz, pw / 2, 0.055, gz);
-        gridPts.push(-pw / 2, -0.055, gz, pw / 2, -0.055, gz);
-      }
-      const gGeo = new THREE.BufferGeometry();
-      gGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPts, 3));
-      const gLines = new THREE.LineSegments(gGeo, mats.solarGridMat);
-      gLines.position.set(px, 0.05, 0);
-      craft.add(gLines);
-
-      if (p < 2) {
-        const hx = px + dir * 1.4;
-        for (const hz of [-0.65, 0.65]) {
-          const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.22), mats.busFrameMat);
-          hinge.position.set(hx, 0.05, hz);
-          craft.add(hinge);
-        }
-      }
-    }
-  }
-  registerGlow(ctx, new THREE.Vector3(0.8, -0.5, 0), panelGlowMat, 'solar', 0.08, 0.34, 20);
-
-  for (const cx of [-0.75, 0.75]) {
-    const camTube = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.72, 12), mats.busFrameMat);
-    camTube.position.set(cx, 2.02, 0.55);
-    camTube.add(new THREE.LineSegments(new THREE.EdgesGeometry(camTube.geometry), mats.accentEdgeMat));
-    craft.add(camTube);
-  }
-  const tiri = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.8), mats.busFrameMat);
-  tiri.position.set(0, 1.96, -0.55);
-  tiri.add(new THREE.LineSegments(new THREE.EdgesGeometry(tiri.geometry), mats.edgeMat));
-  craft.add(tiri);
-
-  for (const lx of [-1.25, 1.25]) {
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.15, 6), mats.busFrameMat);
-    mast.position.set(lx, 2.15, -1.25);
-    craft.add(mast);
-    const lgaTip = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), mats.dishMat);
-    lgaTip.position.set(lx, 2.75, -1.25);
-    craft.add(lgaTip);
-  }
-
-  const aftRing = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.28, 20), mats.busFrameMat);
-  aftRing.position.set(0, -1.84, 0);
-  craft.add(aftRing);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 8, 1, true), mats.thrusterMat);
-    nozzle.position.set(Math.cos(a) * 0.85, -2.08, Math.sin(a) * 0.85);
-    nozzle.rotation.x = Math.PI;
-    craft.add(nozzle);
-  }
-
-  g.add(craft);
-
-  const cubesats: THREE.Group[] = [];
-  const satConfigs = [
-    { centerX: -10.2, centerY: 7.4, centerZ: -6, radiusX: 4.2, radiusY: 1.2, radiusZ: 1.6, angle: 0.4, speed: 0.22 },
-    { centerX: 8.6, centerY: -6.2, centerZ: 2.5, radiusX: 3.6, radiusY: 1.0, radiusZ: 1.5, angle: 2.6, speed: -0.18 },
-  ];
-
-  for (let i = 0; i < 2; i++) {
-    const cs = new THREE.Group();
-    const cBody = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.5, 0.96), mats.goldMat);
-    cBody.add(new THREE.LineSegments(new THREE.EdgesGeometry(cBody.geometry), mats.accentEdgeMat));
-    cs.add(cBody);
-    for (const sDir of [-1, 1]) {
-      const miniWing = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.05, 0.58), mats.solarMat);
-      miniWing.position.set(sDir * 1.02, 0, 0);
-      miniWing.add(new THREE.LineSegments(new THREE.EdgesGeometry(miniWing.geometry), mats.edgeMat));
-      cs.add(miniWing);
-    }
-    if (i === 1) {
-      for (const ang of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
-        const rodPts = [
-          new THREE.Vector3(0, 0, 0),
-          new THREE.Vector3(Math.cos(ang) * 1.7, 0.48 * Math.sin(ang * 2), Math.sin(ang) * 1.7),
-        ];
-        cs.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(rodPts), mats.accentEdgeMat));
-      }
-    }
-    cs.userData = satConfigs[i];
-    g.add(cs);
-    cubesats.push(cs);
-  }
-
-  const didymosCenter = new THREE.Vector3(8.8, 6.2, -10);
-  const makeAsteroid = (radius: number, seed: number) => {
-    const geo = new THREE.IcosahedronGeometry(radius, 2);
-    const pos = geo.attributes.position;
-    const rand = mulberry32(seed);
-    const v = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i);
-      const n =
-        1 +
-        0.13 * Math.sin(v.x * 1.9 + seed) * Math.cos(v.y * 1.7) +
-        0.09 * Math.sin(v.z * 2.4) +
-        (rand() - 0.5) * 0.04;
-      v.multiplyScalar(n);
-      pos.setXYZ(i, v.x, v.y, v.z);
-    }
-    geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, mats.asteroidMat);
-    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 18), mats.subtleEdgeMat));
-    return mesh;
-  };
-
-  const didymos = makeAsteroid(2.75, 77);
-  didymos.position.copy(didymosCenter);
-  g.add(didymos);
-
-  const dimorphos = makeAsteroid(1.05, 99);
-  dimorphos.position.set(didymosCenter.x - 5.8, didymosCenter.y + 0.5, didymosCenter.z + 1.0);
-  g.add(dimorphos);
-
-  const orbitPts: THREE.Vector3[] = [];
-  for (let i = 0; i <= 56; i++) {
-    const a = (i / 56) * Math.PI * 2;
-    orbitPts.push(
-      new THREE.Vector3(
-        didymosCenter.x + Math.cos(a) * 5.8,
-        didymosCenter.y + Math.sin(a) * 1.35,
-        didymosCenter.z + Math.sin(a) * 5.8
-      )
-    );
-  }
-  const orbitLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(orbitPts), mats.telemetryDashMat);
-  orbitLine.computeLineDistances();
-  g.add(orbitLine);
-
-  const altimeterLine = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0.8, 1.3, -0.5),
-      dimorphos.position.clone(),
-    ]),
-    mats.telemetryDashMat
-  );
-  altimeterLine.computeLineDistances();
-  g.add(altimeterLine);
-
-  return { group: g, craft, cubesats, didymosCenter, didymos, dimorphos, altimeterLine, waveRings };
-}
-
-/* ------------------------------------------------------------------ */
 /* Detailed city builders — each on a dissolving platform              */
 /* ------------------------------------------------------------------ */
 
@@ -1726,6 +1537,45 @@ const CITY_RADIUS: Record<CityId, number> = {
   'bologna-edu': 11.2,
   chandigarh: 11.6,
 };
+
+/** Uniforms for one city's hidden centre light, shared by all its materials. */
+interface CoreUniforms {
+  uCorePos: { value: THREE.Vector3 };
+  uCoreColor: { value: THREE.Color };
+  uCoreStrength: { value: number };
+}
+
+/**
+ * Makes a material answer to the centre light: faces turned to the centre pick up its cool
+ * colour, faces turned to the edge of the city fall into shade. Same idea as the trees.
+ */
+function litByCore<T extends THREE.Material>(material: T, core: CoreUniforms): T {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, core);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uCorePos;\nvarying vec3 vToCore;')
+      .replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\nvToCore = (viewMatrix * vec4(uCorePos, 1.0)).xyz - mvPosition.xyz;'
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 uCoreColor;\nuniform float uCoreStrength;\nvarying vec3 vToCore;'
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `float coreDist = length(vToCore);
+        float facing = dot(normal, vToCore / max(coreDist, 0.001));
+        float reach = 1.0 - smoothstep(2.0, 10.0, coreDist);
+        outgoingLight *= mix(1.0, mix(0.66, 1.15, smoothstep(-0.5, 0.6, facing)), uCoreStrength);
+        outgoingLight += uCoreColor * (max(facing, 0.0) * 0.3 + 0.02) * reach * uCoreStrength;
+        #include <opaque_fragment>`
+      );
+  };
+  material.customProgramCacheKey = () => 'lit-by-core';
+  return material;
+}
 
 function buildCityGroup(
   cityId: CityId,
@@ -1746,64 +1596,116 @@ function buildCityGroup(
 
   addCityPlatform(g, ctx, radius, 500 + index * 31);
 
-  const blocked = (x: number, z: number, zones: Array<[number, number, number]>) =>
-    zones.some(([zx, zz, zr]) => Math.hypot(x - zx, z - zz) < zr);
+  // Moves a landmark, built around (cx, cz), to where it sits on the city map.
+  const place = (cx: number, cz: number, x: number, z: number, rotY = 0, scale = 1) => {
+    const outer = new THREE.Group();
+    outer.position.set(x, 0, z);
+    outer.rotation.y = rotY;
+    outer.scale.setScalar(scale);
+    const inner = new THREE.Group();
+    inner.position.set(-cx, 0, -cz);
+    outer.add(inner);
+    g.add(outer);
+    return inner;
+  };
+
+  const windowMat = mats.makeGlowMat(pal.windowEmissive, 0.3, 0.2, 0.4);
+  registerGlow(ctx, new THREE.Vector3(0, 2, 0), windowMat, 'window', 0.3, 0.6, 18);
+  const kitMats = (name: KitName) => ({
+    walls: name === 'pilotis' ? mats.concreteMat : name === 'tower' ? mats.accentFillMat : mats.fillMat,
+    roof: name === 'townhouse' || name === 'palazzo' || name === 'eixample' ? mats.terracottaMat : mats.roofMat,
+    trim: mats.roofMat,
+    panes: windowMat,
+    edges: name === 'tower' ? mats.accentEdgeMat : mats.edgeMat,
+  });
+  const kit = (name: KitName, x: number, z: number, rotY = 0, scale = 1, heightScale = 1) =>
+    addKit(g, kitMats(name), name, x, z, rotY, scale, heightScale);
+
+  // Fills the gaps between landmarks with buildings from the shared kit, squared to the streets.
+  const fill = (
+    names: KitName[],
+    count: number,
+    keepOut: Array<[number, number, number]>,
+    streets = 0,
+    allowed: (x: number, z: number) => boolean = () => true
+  ) => {
+    const taken = [...keepOut];
+    let placed = 0;
+    for (let i = 0; i < 600 && placed < count; i++) {
+      const a = rand() * Math.PI * 2;
+      const d = 2 + Math.sqrt(rand()) * 6.8;
+      const x = Math.cos(a) * d;
+      const z = Math.sin(a) * d;
+      const name = names[placed % names.length];
+      const scale = 0.86 + rand() * 0.22;
+      const r = kitModel(name).radius * scale;
+      if (!allowed(x, z) || taken.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < tr + r * 0.9)) continue;
+      kit(name, x, z, streets + (rand() > 0.5 ? Math.PI / 2 : 0), scale, 0.85 + rand() * 0.35);
+      taken.push([x, z, r]);
+      placed++;
+    }
+  };
 
   if (cityId === 'trento') {
     addDissolvingStreetGrid(g, ctx, radius, 3.2, { seed: 201 });
-    addWaterRibbon(g, mats, [
+    addWaterRibbon(g, ctx, [
       new THREE.Vector3(-10.6, 0, -9.6),
       new THREE.Vector3(-8.4, 0, -3.0),
       new THREE.Vector3(-7.3, 0, 3.2),
       new THREE.Vector3(-6.0, 0, 10.6),
     ], 1.7);
 
+    const piazza = place(0.2, 5.2, -0.8, -1.9);
     // Piazza Duomo + Neptune fountain
     const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.82, 0.26, 16), mats.roofMat);
     basin.position.set(0.2, 0.13, 5.2);
     basin.add(new THREE.LineSegments(new THREE.EdgesGeometry(basin.geometry, 20), mats.edgeMat));
-    g.add(basin);
-    addCylinderLandmark(g, ctx, 0.05, 0.12, 0.9, 8, 0.2, 0.26, 5.2, true);
+    piazza.add(basin);
+    addCylinderLandmark(piazza, ctx, 0.05, 0.12, 0.9, 8, 0.2, 0.26, 5.2, true);
 
+    const duomo = place(2.2, 2.6, 0.6, 1.3);
     // Duomo di San Vigilio: nave, transept, apse, rose window
-    addPitchedBlock(g, ctx, 2.6, 2.5, 4.2, 2.2, 2.4, 0.1, true, mats.terracottaMat);
-    addPitchedBlock(g, ctx, 3.7, 2.2, 1.4, 2.2, 2.2, 0.1, false, mats.terracottaMat);
+    addPitchedBlock(duomo, ctx, 2.6, 2.5, 4.2, 2.2, 2.4, 0.1, true, mats.terracottaMat);
+    addPitchedBlock(duomo, ctx, 3.7, 2.2, 1.4, 2.2, 2.2, 0.1, false, mats.terracottaMat);
     const apse = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 2.0, 12, 1, false, 0, Math.PI), mats.fillMat);
     apse.position.set(2.45, 1.0, 0.42);
     apse.rotation.y = Math.PI * 0.55;
     apse.add(new THREE.LineSegments(new THREE.EdgesGeometry(apse.geometry, 20), mats.subtleEdgeMat));
-    g.add(apse);
-    addRoseWindow(g, ctx, 2.0, 1.75, 4.62, 0.5, 0.1);
+    duomo.add(apse);
+    addRoseWindow(duomo, ctx, 2.0, 1.75, 4.62, 0.5, 0.1);
 
     // Campanile + Torre Civica with crenellations and clocks
-    addDetailedTower(g, ctx, { w: 1.15, h: 5.6, d: 1.15, x: 4.0, z: 3.8, rotY: 0.1, accent: true, crenel: true });
-    addClockFace(g, ctx, 4.0, 4.6, 4.42, 0.3, 0.1);
-    addDetailedTower(g, ctx, { w: 1.0, h: 4.4, d: 1.0, x: -0.8, z: 1.0, accent: true, crenel: true });
-    addClockFace(g, ctx, -0.8, 3.5, 1.54, 0.26);
+    addDetailedTower(duomo, ctx, { w: 1.15, h: 5.6, d: 1.15, x: 4.0, z: 3.8, rotY: 0.1, accent: true, crenel: true });
+    addClockFace(duomo, ctx, 4.0, 4.6, 4.42, 0.3, 0.1);
+    addDetailedTower(duomo, ctx, { w: 1.0, h: 4.4, d: 1.0, x: -0.8, z: 1.0, accent: true, crenel: true });
+    addClockFace(duomo, ctx, -0.8, 3.5, 1.54, 0.26);
 
+    const maria = place(-2.1, 3.6, -4.2, -0.4);
     // Santa Maria Maggiore dome
-    addCylinderLandmark(g, ctx, 1.05, 1.15, 1.6, 14, -2.1, 0, 3.6, false);
-    addDome(g, ctx, -2.1, 1.6, 3.6, 1.12, 0.95, { ribs: 8, accent: true });
+    addCylinderLandmark(maria, ctx, 1.05, 1.15, 1.6, 14, -2.1, 0, 3.6, false);
+    addDome(maria, ctx, -2.1, 1.6, 3.6, 1.12, 0.95, { ribs: 8, accent: true });
 
+    const castle = place(6.6, -5.8, 5.4, -5.0);
     // Castello del Buonconsiglio on its terraced hill
     const hill = new THREE.Mesh(new THREE.ConeGeometry(3.0, 1.15, 18), mats.fillMat);
     hill.position.set(6.6, 0.575, -5.8);
     hill.add(new THREE.LineSegments(new THREE.EdgesGeometry(hill.geometry, 24), mats.subtleEdgeMat));
-    g.add(hill);
+    castle.add(hill);
     const wallGeo = new THREE.BoxGeometry(3.4, 1.3, 0.4);
     for (const [wx, wz, wr] of [[6.6, -4.4, 0], [5.2, -5.8, Math.PI / 2], [8.0, -5.8, Math.PI / 2]] as const) {
       const wall = new THREE.Mesh(wallGeo, mats.fillMat);
       wall.position.set(wx, 1.15 + 0.65, wz);
       wall.rotation.y = wr;
       wall.add(new THREE.LineSegments(new THREE.EdgesGeometry(wallGeo), mats.edgeMat));
-      g.add(wall);
+      castle.add(wall);
     }
     const keep = new THREE.Group();
     keep.position.y = 1.15;
-    g.add(keep);
+    castle.add(keep);
     addDetailedTower(keep, ctx, { w: 1.2, h: 4.4, d: 1.2, x: 6.6, z: -6.4, accent: true, crenel: true });
     addPortico(keep, ctx, 6.4, -4.9, 0, 4, 0.7, 1.1, 0.5);
 
+    const muse = place(-3.9, 6.0, -4.6, 5.2);
     // MUSE — Renzo Piano's stepped terraces
     for (let s = 0; s < 3; s++) {
       const sh = 2.4 - s * 0.6;
@@ -1812,28 +1714,23 @@ function buildCityGroup(
       sm.position.set(-5.4 + s * 1.5, sh / 2, 6.2 - s * 0.35);
       sm.rotation.y = -0.18;
       sm.add(new THREE.LineSegments(new THREE.EdgesGeometry(sg), s === 0 ? mats.accentEdgeMat : mats.edgeMat));
-      g.add(sm);
+      muse.add(sm);
     }
-    addPortico(g, ctx, 0, -0.5, 0, 6, 0.85, 1.25, 0.6);
+    addPortico(g, ctx, 0.4, -3.8, 0, 6, 0.85, 1.25, 0.6);
 
-    const keepOut: Array<[number, number, number]> = [
-      [2.2, 2.4, 3.2], [4.0, 3.8, 1.4], [-0.8, 1.0, 1.3], [-2.1, 3.6, 1.7],
-      [6.6, -5.8, 3.6], [-4.6, 6.0, 2.8], [0.2, 5.2, 1.2], [0, -0.5, 3.0],
-    ];
-    for (let i = 0; i < 24; i++) {
-      const x = (rand() - 0.5) * 17.5;
-      const z = (rand() - 0.5) * 15.5;
-      if (Math.hypot(x, z) > 9.2 || x < -6.2 || blocked(x, z, keepOut)) continue;
-      addPitchedBlock(g, ctx, 1.2 + rand() * 1.3, 1.2 + rand() * 2.1, 1.1 + rand() * 1.2, x, z, rand() * 0.6, false, mats.terracottaMat);
-    }
+    fill(['townhouse', 'palazzo', 'townhouse'], 11, [
+      [0.6, 1.3, 3.2], [-2.4, -0.3, 1.2], [-4.2, -0.4, 1.6], [5.4, -5.0, 3.6],
+      [-4.6, 5.2, 2.6], [-0.8, -1.9, 1.1], [0, -0.5, 1.4],
+    ], 0.1, (x) => x > -6.4);
     addRidgeLines(g, ctx, radius, -Math.PI / 2, 1.7, 3, 301);
 
   } else if (cityId === 'milan') {
     addDissolvingStreetGrid(g, ctx, radius, 3.2, { diagonal: true, radial: 6, seed: 202 });
 
+    const duomo = place(-1.6, 0.6, 0.4, 1.0);
     // Duomo di Milano — marble nave, forest of spires, Madonnina
-    addDetailedTower(g, ctx, { w: 3.2, h: 2.5, d: 4.8, x: -1.6, z: 0.6, accent: true, matOverride: mats.concreteMat, windowBands: true });
-    addPitchedBlock(g, ctx, 4.4, 2.1, 1.5, -1.6, 0.4, 0, false, mats.concreteMat);
+    addDetailedTower(duomo, ctx, { w: 3.2, h: 2.5, d: 4.8, x: -1.6, z: 0.6, accent: true, matOverride: mats.concreteMat, windowBands: true });
+    addPitchedBlock(duomo, ctx, 4.4, 2.1, 1.5, -1.6, 0.4, 0, false, mats.concreteMat);
     const spires: Array<{ x: number; y: number; z: number; r: number; h: number; gold?: boolean }> = [];
     for (let i = 0; i < 7; i++) {
       const zz = -1.6 + i * 0.72;
@@ -1847,11 +1744,12 @@ function buildCityGroup(
     spires.push({ x: -1.6, y: 2.5, z: 0.5, r: 0.2, h: 2.5, gold: true });
     spires.push({ x: -2.9, y: 2.1, z: 2.9, r: 0.13, h: 1.3 });
     spires.push({ x: -0.3, y: 2.1, z: 2.9, r: 0.13, h: 1.3 });
-    addSpireCluster(g, ctx, spires);
-    addRoseWindow(g, ctx, -1.6, 1.6, 3.05, 0.42);
-    addRoseWindow(g, ctx, -2.6, 1.2, 3.05, 0.24);
-    addRoseWindow(g, ctx, -0.6, 1.2, 3.05, 0.24);
+    addSpireCluster(duomo, ctx, spires);
+    addRoseWindow(duomo, ctx, -1.6, 1.6, 3.05, 0.42);
+    addRoseWindow(duomo, ctx, -2.6, 1.2, 3.05, 0.24);
+    addRoseWindow(duomo, ctx, -0.6, 1.2, 3.05, 0.24);
 
+    const galleria = place(2.8, 0.4, -3.2, -2.2, 0, 0.82);
     // Galleria Vittorio Emanuele II — glass cross vault + central dome
     for (const [gx, gz, gr, gl] of [[2.8, 0.4, 0, 4.4], [2.8, 0.4, Math.PI / 2, 4.4]] as const) {
       const wallGeo = new THREE.BoxGeometry(gl, 1.5, 1.7);
@@ -1859,67 +1757,61 @@ function buildCityGroup(
       wall.position.set(gx, 0.75, gz);
       wall.rotation.y = gr;
       wall.add(new THREE.LineSegments(new THREE.EdgesGeometry(wallGeo), mats.edgeMat));
-      g.add(wall);
-      addGlassVault(g, ctx, gx, 1.5, gz, gr, gl, 0.85);
+      galleria.add(wall);
+      addGlassVault(galleria, ctx, gx, 1.5, gz, gr, gl, 0.85);
     }
-    addDome(g, ctx, 2.8, 2.3, 0.4, 1.0, 0.85, { ribs: 8, glass: true, lantern: true });
-    addParabolicArch(g, ctx, 2.8, 2.75, 1.7, 1.9, 0.3, 0, mats.fillMat);
+    addDome(galleria, ctx, 2.8, 2.3, 0.4, 1.0, 0.85, { ribs: 8, glass: true, lantern: true });
+    addParabolicArch(galleria, ctx, 2.8, 2.75, 1.7, 1.9, 0.3, 0, mats.fillMat);
 
+    const unicredit = place(-4.8, -4.6, 0.4, -7.4);
+    const allianz = place(5.0, -3.6, -8.0, 0.8);
+    const bosco = place(6.5, 3.0, 3.8, -6.0);
     // Porta Nuova skyline: UniCredit + Allianz + Bosco Verticale
-    addDetailedTower(g, ctx, { w: 2.3, h: 10.2, d: 2.1, x: -4.8, z: -4.6, rotY: 0.25, accent: true, tiers: 3, podium: true, spire: 3.4 });
-    addDetailedTower(g, ctx, { w: 1.9, h: 8.2, d: 1.45, x: 5.0, z: -3.6, rotY: -0.2, rotZ: -0.05, accent: true, tiers: 3, podium: true });
+    addDetailedTower(unicredit, ctx, { w: 2.3, h: 10.2, d: 2.1, x: -4.8, z: -4.6, rotY: 0.25, accent: true, tiers: 3, podium: true, spire: 3.4 });
+    addDetailedTower(allianz, ctx, { w: 1.9, h: 8.2, d: 1.45, x: 5.0, z: -3.6, rotY: -0.2, rotZ: -0.05, accent: true, tiers: 3, podium: true });
     const beaconMat = mats.makeGlowMat(pal.beacon, 0.5, 0.2, 0.3);
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), beaconMat);
     beacon.position.set(-4.8, 13.7, -4.6);
-    g.add(beacon);
+    unicredit.add(beacon);
     registerGlow(ctx, new THREE.Vector3(-4.8, 13.7, -4.6), beaconMat, 'beacon', 0.5, 0, 10);
     ctx.updaters.push((t, _dt, paused) => {
       beaconMat.emissiveIntensity = 0.35 + (paused ? 0.3 : (0.5 + 0.5 * Math.sin(t * 2.4)) * 0.95);
     });
 
     for (const [bx, bz, bh] of [[5.8, 3.8, 6.4], [7.2, 2.2, 5.0]] as const) {
-      addDetailedTower(g, ctx, { w: 1.7, h: bh, d: 1.7, x: bx, z: bz, rotY: -0.3, tiers: 2 });
+      addDetailedTower(bosco, ctx, { w: 1.7, h: bh, d: 1.7, x: bx, z: bz, rotY: -0.3, tiers: 2 });
       for (let b = 1; b < Math.floor(bh / 0.8); b++) {
         const slab = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.07, 2.05), mats.roofMat);
         slab.position.set(bx, b * 0.8, bz);
         slab.rotation.y = -0.3;
-        g.add(slab);
+        bosco.add(slab);
         if (b % 2 === 0) {
-          addTree(g, ctx, bx + 0.95, bz + 0.4, 0.55, b * 0.8);
-          addTree(g, ctx, bx - 0.9, bz - 0.5, 0.5, b * 0.8);
+          addTree(bosco, ctx, bx + 0.95, bz + 0.4, 0.55, b * 0.8);
+          addTree(bosco, ctx, bx - 0.9, bz - 0.5, 0.5, b * 0.8);
         }
       }
     }
 
+    const sforza = place(-6.4, 4.8, -6.2, -4.4);
     // Castello Sforzesco — brick fortress, corner towers, Filarete clock tower
-    addDetailedTower(g, ctx, { w: 3.2, h: 2.0, d: 3.2, x: -6.4, z: 4.8, matOverride: mats.brickMat, crenel: true, windowBands: false });
+    addDetailedTower(sforza, ctx, { w: 3.2, h: 2.0, d: 3.2, x: -6.4, z: 4.8, matOverride: mats.brickMat, crenel: true, windowBands: false });
     for (const [cx, cz] of [[-7.9, 3.3], [-4.9, 3.3], [-7.9, 6.3], [-4.9, 6.3]] as const) {
-      addCylinderLandmark(g, ctx, 0.5, 0.55, 2.6, 10, cx, 0, cz, false);
+      addCylinderLandmark(sforza, ctx, 0.5, 0.55, 2.6, 10, cx, 0, cz, false);
     }
-    addDetailedTower(g, ctx, { w: 1.1, h: 4.4, d: 1.1, x: -6.4, z: 3.3, accent: true, matOverride: mats.brickMat, crenel: true });
-    addClockFace(g, ctx, -6.4, 3.4, 3.88, 0.28);
+    addDetailedTower(sforza, ctx, { w: 1.1, h: 4.4, d: 1.1, x: -6.4, z: 3.3, accent: true, matOverride: mats.brickMat, crenel: true });
+    addClockFace(sforza, ctx, -6.4, 3.4, 3.88, 0.28);
 
-    addWaterRibbon(g, mats, [
-      new THREE.Vector3(-9.8, 0, 8.8),
-      new THREE.Vector3(-3.0, 0, 8.4),
-      new THREE.Vector3(4.0, 0, 8.9),
-      new THREE.Vector3(9.8, 0, 8.5),
+    addWaterRibbon(g, ctx, [
+      new THREE.Vector3(-9.8, 0, 3.4),
+      new THREE.Vector3(-6.4, 0, 6.0),
+      new THREE.Vector3(-2.8, 0, 8.4),
+      new THREE.Vector3(1.6, 0, 9.8),
     ], 1.1);
 
-    const keepOut: Array<[number, number, number]> = [
-      [-1.6, 0.6, 3.4], [2.8, 0.4, 3.0], [-4.8, -4.6, 2.4], [5.0, -3.6, 2.2],
-      [6.5, 3.0, 2.6], [-6.4, 4.8, 2.8],
-    ];
-    for (let i = 0; i < 20; i++) {
-      const x = (rand() - 0.5) * 18.5;
-      const z = (rand() - 0.5) * 16.5;
-      const rr = Math.hypot(x, z);
-      if (rr < 4.6 || rr > 9.8 || z > 7.4 || blocked(x, z, keepOut)) continue;
-      addDetailedTower(g, ctx, {
-        w: 1.1 + rand() * 1.4, h: 1.6 + rand() * 4.2, d: 1.1 + rand() * 1.4,
-        x, z, rotY: rand() * 0.3, tiers: rand() > 0.6 ? 2 : 1,
-      });
-    }
+    fill(['office', 'palazzo', 'office', 'tower'], 12, [
+      [0.4, 1.0, 3.5], [-3.2, -2.2, 2.4], [0.4, -7.4, 1.9], [-8.0, 0.8, 1.7],
+      [3.8, -6.0, 2.3], [-6.2, -4.4, 2.6], [-6.4, 6.0, 1.6], [-2.8, 8.4, 1.6],
+    ], 0.05, (x, z) => z < 7.2 && !(x < -3 && z > 4));
 
   } else if (cityId === 'bologna' || cityId === 'bologna-edu') {
     addDissolvingStreetGrid(g, ctx, radius, 3.6, { diagonal: true, seed: 203 + index });
@@ -1929,13 +1821,14 @@ function buildCityGroup(
     addDetailedTower(g, ctx, { w: 1.08, h: 5.8, d: 1.08, x: 1.3, z: 0.9, rotY: 0.1, rotZ: -0.095, accent: true, matOverride: mats.brickMat, crenel: true });
 
     if (cityId === 'bologna-edu') {
+      const archi = place(0, -3.6, -3.8, 3.6, 0, 0.84);
       // Archiginnasio courtyard — four wings + inner porticoes + heraldic wall
-      addDetailedTower(g, ctx, { w: 6.2, h: 2.3, d: 1.4, x: 0, z: -5.4, accent: true, windowBands: true });
-      addDetailedTower(g, ctx, { w: 6.2, h: 2.3, d: 1.4, x: 0, z: -1.8, accent: false, windowBands: true });
-      addDetailedTower(g, ctx, { w: 1.4, h: 2.3, d: 3.6, x: -2.4, z: -3.6, accent: false, windowBands: true });
-      addDetailedTower(g, ctx, { w: 1.4, h: 2.3, d: 3.6, x: 2.4, z: -3.6, accent: false, windowBands: true });
-      addPortico(g, ctx, 0, -4.62, Math.PI, 6, 0.8, 1.3, 0.4);
-      addPortico(g, ctx, 0, -2.58, 0, 6, 0.8, 1.3, 0.4);
+      addDetailedTower(archi, ctx, { w: 6.2, h: 2.3, d: 1.4, x: 0, z: -5.4, accent: true, windowBands: true });
+      addDetailedTower(archi, ctx, { w: 6.2, h: 2.3, d: 1.4, x: 0, z: -1.8, accent: false, windowBands: true });
+      addDetailedTower(archi, ctx, { w: 1.4, h: 2.3, d: 3.6, x: -2.4, z: -3.6, accent: false, windowBands: true });
+      addDetailedTower(archi, ctx, { w: 1.4, h: 2.3, d: 3.6, x: 2.4, z: -3.6, accent: false, windowBands: true });
+      addPortico(archi, ctx, 0, -4.62, Math.PI, 6, 0.8, 1.3, 0.4);
+      addPortico(archi, ctx, 0, -2.58, 0, 6, 0.8, 1.3, 0.4);
       const crestPts: number[] = [];
       for (let cr = 0; cr < 3; cr++) {
         for (let cc = 0; cc < 8; cc++) {
@@ -1947,15 +1840,15 @@ function buildCityGroup(
       }
       const crestGeo = new THREE.BufferGeometry();
       crestGeo.setAttribute('position', new THREE.Float32BufferAttribute(crestPts, 3));
-      g.add(new THREE.LineSegments(crestGeo, mats.subtleEdgeMat));
+      archi.add(new THREE.LineSegments(crestGeo, mats.subtleEdgeMat));
 
       // Palazzo Poggi + its tower
       addDetailedTower(g, ctx, { w: 3.6, h: 2.6, d: 1.8, x: 5.2, z: -3.4, accent: true, podium: true });
-      addDetailedTower(g, ctx, { w: 0.8, h: 3.8, d: 0.8, x: 6.4, z: -4.2, accent: true, crenel: true });
 
+      const specola = place(-5.2, -3.6, 6.7, -4.8);
       // Specola observatory — rotating dome
-      addCylinderLandmark(g, ctx, 0.8, 0.9, 4.0, 12, -5.2, 0, -3.6, true);
-      const obsDome = addDome(g, ctx, -5.2, 4.0, -3.6, 0.86, 0.7, { ribs: 6, accent: true, lantern: false });
+      addCylinderLandmark(specola, ctx, 0.8, 0.9, 4.0, 12, -5.2, 0, -3.6, true);
+      const obsDome = addDome(specola, ctx, -5.2, 4.0, -3.6, 0.86, 0.7, { ribs: 6, accent: true, lantern: false });
       const slit = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([
           new THREE.Vector3(0, 0.05, 0.87),
@@ -1964,32 +1857,35 @@ function buildCityGroup(
         mats.accentEdgeMat
       );
       obsDome.add(slit);
+      obsDome.userData.dynamic = true;
       ctx.updaters.push((t, _dt, paused) => {
         obsDome.rotation.y = paused ? 0.6 : t * 0.15;
       });
 
+      const theatre = place(-4.8, 3.4, -3.8, 3.6, 0, 0.5);
       // Anatomical theatre (octagonal)
-      addCylinderLandmark(g, ctx, 0.85, 1.9, 2.5, 8, -4.8, 0, 3.4, true);
-      addCylinderLandmark(g, ctx, 0.16, 0.9, 1.35, 8, -4.8, 2.5, 3.4, true);
+      addCylinderLandmark(theatre, ctx, 0.85, 1.9, 2.5, 8, -4.8, 0, 3.4, true);
+      addCylinderLandmark(theatre, ctx, 0.16, 0.9, 1.35, 8, -4.8, 2.5, 3.4, true);
 
       // Via Zamboni portico + modern engineering campus with solar roofs
-      addPortico(g, ctx, 1.0, 0.9, 0, 8, 0.85, 1.3, 0.6);
+      addPortico(g, ctx, 2.9, -1.6, 0.64, 6, 0.85, 1.3, 0.6);
+      const campus = place(5.95, 3.9, -6.9, -1.8);
       for (const ex of [5.0, 6.9]) {
-        addDetailedTower(g, ctx, { w: 1.7, h: 2.0, d: 1.6, x: ex, z: 3.9, matOverride: mats.glassMat, windowBands: true });
+        addDetailedTower(campus, ctx, { w: 1.7, h: 2.0, d: 1.6, x: ex, z: 3.9, matOverride: mats.glassMat, windowBands: true });
         const solarPts: number[] = [];
         for (let sl = 0; sl < 4; sl++) {
           solarPts.push(ex - 0.8, 2.06, 3.2 + sl * 0.4, ex + 0.8, 2.06, 3.2 + sl * 0.4);
         }
         const solarGeo = new THREE.BufferGeometry();
         solarGeo.setAttribute('position', new THREE.Float32BufferAttribute(solarPts, 3));
-        g.add(new THREE.LineSegments(solarGeo, mats.accentEdgeMat));
+        campus.add(new THREE.LineSegments(solarGeo, mats.accentEdgeMat));
       }
 
       // Botanical garden
       for (let i = 0; i < 8; i++) {
-        addTree(g, ctx, -7.4 + rand() * 2.4, 5.0 + rand() * 2.4, 0.8 + rand() * 0.6);
+        addTree(g, ctx, 4.8 + rand() * 2.6, -7.8 + rand() * 1.9, 0.8 + rand() * 0.6);
       }
-      addGlassVault(g, ctx, -6.4, 0.55, 6.4, 0.4, 1.8, 0.5);
+      addGlassVault(g, ctx, 6.2, 0.55, -7.8, 0.4, 1.8, 0.5);
 
       // Due Torri echo at the dissolving edge
       const echo = new THREE.Group();
@@ -1998,113 +1894,108 @@ function buildCityGroup(
       g.add(echo);
       addDetailedTower(echo, ctx, { w: 1.3, h: 10.5, d: 1.3, x: 0, z: 0, rotZ: 0.015, matOverride: mats.brickMat, crenel: true, windowBands: false });
 
-      const keepOut: Array<[number, number, number]> = [
-        [0, -3.6, 4.2], [5.8, -3.6, 2.6], [-5.2, -3.6, 1.8], [-4.8, 3.4, 2.4],
-        [1.0, 0.9, 3.6], [5.9, 3.9, 2.4], [-6.6, 5.8, 2.4], [2.4, 7.0, 1.6],
-      ];
-      for (let r = -2; r <= 2; r++) {
-        for (let c = -2; c <= 2; c++) {
-          const x = c * 3.8 + (rand() - 0.5) * 0.6;
-          const z = r * 3.6 + (rand() - 0.5) * 0.6;
-          if (Math.hypot(x, z) > 9.4 || Math.hypot(x, z) < 2.2 || blocked(x, z, keepOut)) continue;
-          addPitchedBlock(g, ctx, 2.0 + rand() * 0.9, 1.4 + rand() * 2.0, 1.8 + rand() * 0.9, x, z, rand() * 0.12, false, mats.terracottaMat);
-        }
-      }
+      fill(['townhouse', 'palazzo', 'townhouse'], 12, [
+        [-3.8, 3.6, 3.4], [5.2, -3.4, 2.4], [6.7, -4.8, 1.4], [6.0, -7.0, 2.0],
+        [-6.9, -1.8, 2.3], [2.9, -1.6, 1.9], [0.2, 0.6, 1.9], [2.4, 7.0, 1.4],
+      ], 0.1);
     } else {
+      const petronio = place(-4.2, 3.2, -4.6, 4.1);
       // Basilica di San Petronio — brick giant with unfinished marble facade band
-      addDetailedTower(g, ctx, { w: 4.0, h: 3.2, d: 6.0, x: -4.2, z: 3.2, rotY: 0.06, matOverride: mats.brickMat, windowBands: true });
+      addDetailedTower(petronio, ctx, { w: 4.0, h: 3.2, d: 6.0, x: -4.2, z: 3.2, rotY: 0.06, matOverride: mats.brickMat, windowBands: true });
       const facadeBand = new THREE.Mesh(new THREE.BoxGeometry(4.06, 1.35, 0.14), mats.concreteMat);
       facadeBand.position.set(-4.2, 0.68, 6.24);
       facadeBand.rotation.y = 0.06;
-      g.add(facadeBand);
-      addPitchedBlock(g, ctx, 4.1, 0.9, 6.1, -4.2, 3.2, 0.06, false, mats.terracottaMat);
-      addRoseWindow(g, ctx, -4.2, 2.4, 6.3, 0.55, 0.06);
-      addParabolicArch(g, ctx, -4.2, 6.32, 1.1, 1.5, 0.18, 0.06, mats.concreteMat);
+      petronio.add(facadeBand);
+      addPitchedBlock(petronio, ctx, 4.1, 0.9, 6.1, -4.2, 3.2, 0.06, false, mats.terracottaMat);
+      addRoseWindow(petronio, ctx, -4.2, 2.4, 6.3, 0.55, 0.06);
+      addParabolicArch(petronio, ctx, -4.2, 6.32, 1.1, 1.5, 0.18, 0.06, mats.concreteMat);
       for (const side of [-1, 1]) {
         const aisle = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.9, 5.4), mats.brickMat);
         aisle.position.set(-4.2 + side * 2.5, 0.95, 3.2);
         aisle.rotation.y = 0.06;
         aisle.add(new THREE.LineSegments(new THREE.EdgesGeometry(aisle.geometry), mats.subtleEdgeMat));
-        g.add(aisle);
+        petronio.add(aisle);
       }
 
       // Piazza Maggiore + Palazzo d'Accursio clock tower + Neptune fountain
       const piazza = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.06, 3.6), mats.roofMat);
-      piazza.position.set(-0.6, 0.03, 4.6);
+      piazza.position.set(-4.4, 0.03, -0.1);
+      piazza.scale.z = 0.4;
       g.add(piazza);
-      addDetailedTower(g, ctx, { w: 3.4, h: 2.6, d: 1.8, x: -4.6, z: -1.8, accent: true, podium: true });
-      addDetailedTower(g, ctx, { w: 0.9, h: 4.2, d: 0.9, x: -4.6, z: -1.8, accent: true, crenel: true });
-      addClockFace(g, ctx, -4.6, 3.3, -1.32, 0.26);
+      const accursio = place(-4.6, -1.8, -5.2, -2.3);
+      addDetailedTower(accursio, ctx, { w: 3.4, h: 2.6, d: 1.8, x: -4.6, z: -1.8, accent: true, podium: true });
+      addDetailedTower(accursio, ctx, { w: 0.9, h: 4.2, d: 0.9, x: -4.6, z: -1.8, accent: true, crenel: true });
+      addClockFace(accursio, ctx, -4.6, 3.3, -1.32, 0.26);
       const neptune = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.22, 14), mats.roofMat);
-      neptune.position.set(-0.6, 0.14, 4.6);
+      neptune.position.set(-2.6, 0.14, -0.1);
       g.add(neptune);
-      addCylinderLandmark(g, ctx, 0.05, 0.1, 0.85, 8, -0.6, 0.25, 4.6, true);
+      addCylinderLandmark(g, ctx, 0.05, 0.1, 0.85, 8, -2.6, 0.25, -0.1, true);
 
       // Signature porticoes
       addPortico(g, ctx, 0, 6.6, 0, 10, 0.9, 1.35, 0.7);
       addPortico(g, ctx, 6.4, 0, Math.PI / 2, 8, 0.9, 1.35, 0.7);
 
       // Finestrella canal window
-      addWaterRibbon(g, mats, [
-        new THREE.Vector3(-8.6, 0, -3.2),
-        new THREE.Vector3(-7.4, 0, -4.8),
-        new THREE.Vector3(-5.8, 0, -6.8),
+      addWaterRibbon(g, ctx, [
+        new THREE.Vector3(-3.6, 0, -5.0),
+        new THREE.Vector3(-2.2, 0, -6.4),
+        new THREE.Vector3(-0.6, 0, -8.4),
       ], 0.7);
-      addParabolicArch(g, ctx, -7.4, -4.4, 1.0, 1.4, 0.16, 0.7, mats.brickMat);
+      addParabolicArch(g, ctx, -2.2, -6.0, 1.0, 1.4, 0.16, 0.7, mats.brickMat);
 
+      const stefano = place(5.9, 5.4, 3.9, 4.4);
       // Santo Stefano cluster
-      addPitchedBlock(g, ctx, 1.8, 1.8, 2.4, 5.2, 5.4, 0.2, false, mats.terracottaMat);
-      addPitchedBlock(g, ctx, 1.4, 1.5, 1.8, 6.6, 4.6, -0.15, false, mats.terracottaMat);
-      addCylinderLandmark(g, ctx, 0.5, 0.55, 2.8, 8, 5.9, 0, 6.6, false);
+      addPitchedBlock(stefano, ctx, 1.8, 1.8, 2.4, 5.2, 5.4, 0.2, false, mats.terracottaMat);
+      addPitchedBlock(stefano, ctx, 1.4, 1.5, 1.8, 6.6, 4.6, -0.15, false, mats.terracottaMat);
+      addCylinderLandmark(stefano, ctx, 0.5, 0.55, 2.8, 8, 5.9, 0, 6.6, false);
 
+      const luca = place(4.4, 8.8, -8.6, 3.8);
       // San Luca: hill sanctuary reached by the world's longest portico (dissolving line)
       const mound = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.85, 14), mats.fillMat);
       mound.position.set(4.4, 0.425, 8.8);
       mound.add(new THREE.LineSegments(new THREE.EdgesGeometry(mound.geometry, 24), mats.subtleEdgeMat));
-      g.add(mound);
+      luca.add(mound);
       const sanc = new THREE.Group();
       sanc.position.y = 0.85;
-      g.add(sanc);
+      luca.add(sanc);
       addPitchedBlock(sanc, ctx, 1.3, 0.9, 1.6, 4.4, 8.8, 0.3, true, mats.terracottaMat);
       addDome(sanc, ctx, 4.4, 1.35, 8.8, 0.5, 0.45, { ribs: 6, accent: true });
       const porticoPath: THREE.Vector3[] = [];
       for (let i = 0; i <= 22; i++) {
         const t = i / 22;
         porticoPath.push(new THREE.Vector3(
-          2.2 + t * 2.2 + Math.sin(t * 9) * 0.22,
+          -3.0 - t * 5.6 + Math.sin(t * 9) * 0.22,
           0.12 + t * t * 0.85,
-          5.6 + t * 3.0
+          8.0 - t * 4.2 + Math.sin(t * 7) * 0.3
         ));
       }
       const pathSegs: Array<[THREE.Vector3, THREE.Vector3]> = [];
       stripToSegments(porticoPath, pathSegs);
       g.add(new THREE.LineSegments(buildDissolveSegments(pathSegs, mulberry32(777), 0.32, 0.18), fx!.avenue));
 
-      const keepOut: Array<[number, number, number]> = [
-        [-4.2, 3.2, 4.0], [-0.6, 4.6, 2.6], [-4.6, -1.8, 2.6], [0.2, 0.6, 2.2],
-        [6.4, 0, 1.6], [0, 6.6, 1.6], [5.8, 5.4, 2.2], [4.4, 8.8, 2.2], [-7.4, -4.6, 1.8],
-      ];
-      for (let r = -2; r <= 2; r++) {
-        for (let c = -2; c <= 2; c++) {
-          const x = c * 3.8 + (rand() - 0.5) * 0.6;
-          const z = r * 3.6 + (rand() - 0.5) * 0.6;
-          if (Math.hypot(x, z) > 9.4 || blocked(x, z, keepOut)) continue;
-          addPitchedBlock(g, ctx, 2.0 + rand() * 0.9, 1.4 + rand() * 2.1, 1.8 + rand() * 0.9, x, z, rand() * 0.12, false, mats.terracottaMat);
-        }
-      }
-      addRidgeLines(g, ctx, radius, Math.PI / 2, 1.5, 2, 303);
+      fill(['townhouse', 'palazzo', 'townhouse'], 13, [
+        [-4.6, 4.1, 3.8], [-5.2, -2.3, 2.2], [-4.4, -0.1, 1.8], [0.2, 0.6, 2.0], [3.9, 4.4, 2.0],
+        [-2.5, 6.6, 1.1], [0, 6.6, 1.1], [2.5, 6.6, 1.1], [6.4, -2.4, 1.0], [6.4, 0, 1.0], [6.4, 2.4, 1.0],
+        [-2.2, -6.4, 1.8], [-8.6, 3.8, 2.0],
+      ], 0.12);
+      addRidgeLines(g, ctx, radius, 2.5, 1.5, 2, 303);
     }
 
   } else if (cityId === 'barcelona') {
     addDissolvingStreetGrid(g, ctx, radius, 3.6, { diagonal: true, seed: 204 });
 
+    // The coast runs south-west to north-east, with the sea to the south-east.
+    const coast = place(0, 0, 0, 0, 0.45);
     // Mediterranean: dissolving sea disc + shore + wave arcs
     const seaGeo = new THREE.CircleGeometry(5.4, 64);
     seaGeo.rotateX(-Math.PI / 2);
     seaGeo.translate(0, 0, 11.6);
     const seaMat = makeDiscMaterial(pal.waterBase, pal.edgePrimary, 0.8, 6.6, 'sea', 0.12, new THREE.Vector2(0, 7.0));
-    g.add(new THREE.Mesh(seaGeo, seaMat));
+    coast.add(new THREE.Mesh(seaGeo, seaMat));
     ctx.shaderFades.push({ mat: seaMat, base: 0.8 });
+    addWaterFlow(coast, ctx, seaGeo, true).position.y = 0.02;
+    keepClear(g, { x: 5.1, z: 10.4, r: 6.2 });
+    keepClear(g, { x: 9.6, z: 5.4, r: 3.6 });
     const waveSegs: Array<[THREE.Vector3, THREE.Vector3]> = [];
     for (const [wz, wx] of [[7.0, 8.2], [8.4, 8.8], [9.9, 9.2]] as const) {
       const pts: THREE.Vector3[] = [];
@@ -2117,7 +2008,7 @@ function buildCityGroup(
     const shorePts: THREE.Vector3[] = [];
     for (let i = 0; i <= 30; i++) shorePts.push(new THREE.Vector3(-9.4 + (18.8 * i) / 30, 0.06, 6.45));
     stripToSegments(shorePts, waveSegs);
-    g.add(new THREE.LineSegments(buildDissolveSegments(waveSegs, mulberry32(888), 0.5, 0.16), fx!.avenue));
+    coast.add(new THREE.LineSegments(buildDissolveSegments(waveSegs, mulberry32(888), 0.5, 0.16), fx!.avenue));
 
     // W Hotel sail on the shore
     const sailShape = new THREE.Shape();
@@ -2128,43 +2019,22 @@ function buildCityGroup(
     sailShape.closePath();
     const sailGeo = new THREE.ExtrudeGeometry(sailShape, { depth: 0.5, bevelEnabled: false });
     const sail = new THREE.Mesh(sailGeo, mats.glassMat);
-    sail.position.set(5.6, 0, 7.4);
+    sail.position.set(1.6, 0, 7.2);
     sail.rotation.y = -0.5;
     sail.add(new THREE.LineSegments(new THREE.EdgesGeometry(sailGeo, 26), mats.edgeMat));
-    g.add(sail);
+    coast.add(sail);
     for (let i = 0; i < 5; i++) {
       const mx = -6.8 + i * 0.55;
       const mastPts = [new THREE.Vector3(mx, 0.1, 7.6), new THREE.Vector3(mx, 1.2 + (i % 2) * 0.3, 7.6)];
-      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(mastPts), mats.accentEdgeMat));
+      coast.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(mastPts), mats.accentEdgeMat));
       const hull = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.16), mats.fillMat);
       hull.position.set(mx, 0.08, 7.6);
-      g.add(hull);
+      coast.add(hull);
     }
 
-    // Eixample chamfered blocks with courtyards + roof furniture
-    const blockCoords = [
-      [-6.8, -6.4], [-6.8, -0.6], [6.8, -6.4], [6.8, -0.6], [6.8, 4.2], [0, -7.2], [0, 4.2],
-    ];
-    for (const [bx, bz] of blockCoords) {
-      const h = 1.6 + rand() * 1.3;
-      const outer = new THREE.CylinderGeometry(2.1, 2.1, h, 8);
-      const mesh = new THREE.Mesh(outer, mats.fillMat);
-      mesh.position.set(bx, h / 2, bz);
-      mesh.rotation.y = Math.PI / 8;
-      mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(outer, 14), mats.edgeMat));
-      g.add(mesh);
-      const court = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, h + 0.08, 8), mats.roofMat);
-      court.position.set(bx, (h + 0.08) / 2, bz);
-      court.rotation.y = Math.PI / 8;
-      g.add(court);
-      const tank = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.34), mats.roofMat);
-      tank.position.set(bx + 1.1, h + 0.13, bz - 0.7);
-      g.add(tank);
-      addTree(g, ctx, bx, bz, 0.7, h + 0.08);
-    }
-
+    const sagrada = place(-2.2, -2.4, -0.6, -3.0);
     // Sagrada Família — 12 tapering spires + unfinished central tower + working crane
-    addDetailedTower(g, ctx, { w: 3.0, h: 2.6, d: 4.2, x: -2.2, z: -2.4, rotY: 0.12, accent: true, matOverride: mats.concreteMat, podium: true });
+    addDetailedTower(sagrada, ctx, { w: 3.0, h: 2.6, d: 4.2, x: -2.2, z: -2.4, rotY: 0.12, accent: true, matOverride: mats.concreteMat, podium: true });
     const sagSpires: Array<{ x: number; y: number; z: number; r: number; h: number; gold?: boolean }> = [];
     const sagLayout: Array<[number, number, number]> = [
       [-3.5, -4.2, 6.4], [-2.7, -4.3, 7.0], [-1.9, -4.3, 6.8], [-1.1, -4.2, 6.2],
@@ -2172,14 +2042,16 @@ function buildCityGroup(
       [-3.7, -2.5, 5.2], [-0.7, -2.5, 5.4], [-3.3, -3.3, 7.4], [-1.3, -3.3, 7.6],
     ];
     for (const [sx, sz, sh] of sagLayout) sagSpires.push({ x: sx, y: 2.6, z: sz, r: 0.26, h: sh, gold: true });
-    addSpireCluster(g, ctx, sagSpires);
-    addCylinderLandmark(g, ctx, 0.42, 0.62, 8.4, 10, -2.2, 2.6, -2.4, true);
-    const crane = addCrane(g, ctx, -4.1, -3.6, 12.2, 4.6);
+    addSpireCluster(sagrada, ctx, sagSpires);
+    addCylinderLandmark(sagrada, ctx, 0.42, 0.62, 8.4, 10, -2.2, 2.6, -2.4, true);
+    const crane = addCrane(sagrada, ctx, -4.1, -3.6, 12.2, 4.6);
+    crane.userData.dynamic = true;
     ctx.updaters.push((t, _dt, paused) => {
       crane.rotation.y = paused ? 0.4 : 0.4 + Math.sin(t * 0.07) * 0.35;
     });
-    addRoseWindow(g, ctx, -2.2, 1.9, -0.22, 0.5, 0.12);
+    addRoseWindow(sagrada, ctx, -2.2, 1.9, -0.22, 0.5, 0.12);
 
+    const glories = place(3.4, -8.0, 7.2, -3.2);
     // Torre Glòries — bullet lathe with luminous band rings
     const glProfile: THREE.Vector2[] = [];
     for (let i = 0; i <= 18; i++) {
@@ -2191,7 +2063,7 @@ function buildCityGroup(
     const glMat = mats.makeGlowMat(pal.buildingAccent, 0.1, 0.6, 0.3);
     const glorias = new THREE.Mesh(glGeo, glMat);
     glorias.position.set(3.4, 0, -8.0);
-    g.add(glorias);
+    glories.add(glorias);
     registerGlow(ctx, new THREE.Vector3(3.4, 3.3, -8.0), glMat, 'accent', 0.1, 0.5, 18);
     const bandPts: number[] = [];
     for (let b = 1; b < 12; b++) {
@@ -2206,8 +2078,9 @@ function buildCityGroup(
     }
     const bandGeo = new THREE.BufferGeometry();
     bandGeo.setAttribute('position', new THREE.Float32BufferAttribute(bandPts, 3));
-    g.add(new THREE.LineSegments(bandGeo, mats.accentEdgeMat));
+    glories.add(new THREE.LineSegments(bandGeo, mats.accentEdgeMat));
 
+    const mila = place(3.6, 1.8, -4.8, -0.2);
     // Casa Milà — undulating stone facade; Casa Batlló — masked balconies + scaled roof
     for (let s = 0; s < 3; s++) {
       const mg = new THREE.BoxGeometry(2.2, 0.85, 1.8);
@@ -2215,7 +2088,7 @@ function buildCityGroup(
       mm.position.set(3.6 + Math.sin(s * 1.8) * 0.1, 0.45 + s * 0.85, 1.8);
       mm.rotation.y = Math.sin(s * 2.2) * 0.05;
       mm.add(new THREE.LineSegments(new THREE.EdgesGeometry(mg), mats.edgeMat));
-      g.add(mm);
+      mila.add(mm);
     }
     const wavePts: number[] = [];
     for (let row = 0; row < 3; row++) {
@@ -2228,13 +2101,14 @@ function buildCityGroup(
     }
     const waveGeo = new THREE.BufferGeometry();
     waveGeo.setAttribute('position', new THREE.Float32BufferAttribute(wavePts, 3));
-    g.add(new THREE.LineSegments(waveGeo, mats.accentEdgeMat));
+    mila.add(new THREE.LineSegments(waveGeo, mats.accentEdgeMat));
 
-    addDetailedTower(g, ctx, { w: 1.6, h: 2.4, d: 1.4, x: -3.8, z: 3.8, rotY: -0.08, accent: true });
+    const batllo = place(-3.8, 3.8, -3.5, 3.0);
+    addDetailedTower(batllo, ctx, { w: 1.6, h: 2.4, d: 1.4, x: -3.8, z: 3.8, rotY: -0.08, accent: true });
     for (let b = 0; b < 3; b++) {
       const bump = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), mats.terracottaMat);
       bump.position.set(-4.3 + b * 0.5, 2.4, 3.8);
-      g.add(bump);
+      batllo.add(bump);
     }
     const ovalPts: number[] = [];
     for (let row = 0; row < 3; row++) {
@@ -2251,14 +2125,16 @@ function buildCityGroup(
     }
     const ovalGeo = new THREE.BufferGeometry();
     ovalGeo.setAttribute('position', new THREE.Float32BufferAttribute(ovalPts, 3));
-    g.add(new THREE.LineSegments(ovalGeo, mats.accentEdgeMat));
+    batllo.add(new THREE.LineSegments(ovalGeo, mats.accentEdgeMat));
 
+    const arc = place(-4.2, -8.6, 2.6, 1.9);
+    const montjuic = place(-8.8, 2.6, -6.6, 5.0);
     // Arc de Triomf + Montjuïc star fort outline
-    addParabolicArch(g, ctx, -4.2, -8.6, 1.6, 1.8, 0.4, 0.3, mats.brickMat);
+    addParabolicArch(arc, ctx, -4.2, -8.6, 1.6, 1.8, 0.4, 0.3, mats.brickMat);
     const mont = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.9, 14), mats.fillMat);
     mont.position.set(-8.8, 0.45, 2.6);
     mont.add(new THREE.LineSegments(new THREE.EdgesGeometry(mont.geometry, 24), mats.subtleEdgeMat));
-    g.add(mont);
+    montjuic.add(mont);
     const starSegs: Array<[THREE.Vector3, THREE.Vector3]> = [];
     const starPts: THREE.Vector3[] = [];
     for (let i = 0; i <= 10; i++) {
@@ -2267,33 +2143,49 @@ function buildCityGroup(
       starPts.push(new THREE.Vector3(-8.8 + Math.cos(a) * rr, 0.96, 2.6 + Math.sin(a) * rr));
     }
     stripToSegments(starPts, starSegs);
-    g.add(new THREE.LineSegments(buildDissolveSegments(starSegs, mulberry32(991), 0.3, 0.12), fx!.avenue));
+    montjuic.add(new THREE.LineSegments(buildDissolveSegments(starSegs, mulberry32(991), 0.3, 0.12), fx!.avenue));
 
-    const keepOut: Array<[number, number, number]> = [
-      [-2.2, -2.4, 3.4], [3.4, -8.0, 1.8], [3.6, 1.8, 1.9], [-3.8, 3.8, 1.6],
-      [-4.2, -8.6, 1.4], [-8.8, 2.6, 2.2], [6.2, 7.6, 1.6],
+    // Eixample: chamfered blocks on a grid turned to match the coast, clear of the landmarks and shore.
+    const taken: Array<[number, number, number]> = [
+      [-0.6, -3.0, 3.2], [7.2, -3.2, 1.6], [-4.8, -0.2, 1.6], [-3.5, 3.0, 1.4],
+      [2.6, 1.9, 1.2], [-6.6, 5.0, 2.0],
     ];
-    for (let i = 0; i < 10; i++) {
-      const x = (rand() - 0.5) * 18;
-      const z = (rand() - 0.5) * 14 - 1.5;
-      if (Math.hypot(x, z) > 9.8 || z > 5.4 || blocked(x, z, keepOut)) continue;
-      addDetailedTower(g, ctx, { w: 1.2 + rand(), h: 1.3 + rand() * 2.2, d: 1.2 + rand(), x, z, rotY: rand() * 0.2 });
+    const cos = Math.cos(0.45);
+    const sin = Math.sin(0.45);
+    const slots: Array<[number, number]> = [];
+    for (let i = -3; i <= 3; i++) {
+      for (let j = -3; j <= 3; j++) {
+        const x = i * 3.15 * cos + j * 3.15 * sin;
+        const z = -i * 3.15 * sin + j * 3.15 * cos;
+        const inland = z < 7.15 - 0.48 * x - 1.7;
+        if (inland && Math.hypot(x, z) < 9.4 && !taken.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < tr + 1.1)) {
+          slots.push([x, z]);
+        }
+      }
     }
+    slots
+      .sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
+      .slice(0, 13)
+      .forEach(([x, z]) => {
+        kit('eixample', x, z, 0.45, 0.92, 0.85 + rand() * 0.35);
+        addTree(g, ctx, x, z, 0.6);
+      });
 
   } else if (cityId === 'bangalore') {
     addDissolvingStreetGrid(g, ctx, radius, 3.4, { diagonal: true, seed: 205 });
 
+    const soudha = place(0, 1.2, -0.6, 0.4);
     // Vidhana Soudha — grand steps, colonnade, dome, chhatris, flag
     for (let s = 0; s < 3; s++) {
       const step = new THREE.Mesh(new THREE.BoxGeometry(7.0 - s * 0.5, 0.16, 3.4 - s * 0.4), mats.roofMat);
       step.position.set(0, 0.08 + s * 0.16, 1.2 + s * 0.12);
-      g.add(step);
+      soudha.add(step);
     }
-    addDetailedTower(g, ctx, { w: 6.4, h: 2.5, d: 2.8, x: 0, z: 1.2, accent: true, podium: true });
-    addCylinderLandmark(g, ctx, 0.95, 1.65, 2.0, 16, 0, 2.98, 1.2, true);
-    addDome(g, ctx, 0, 4.98, 1.2, 1.0, 0.9, { ribs: 8, accent: true });
+    addDetailedTower(soudha, ctx, { w: 6.4, h: 2.5, d: 2.8, x: 0, z: 1.2, accent: true, podium: true });
+    addCylinderLandmark(soudha, ctx, 0.95, 1.65, 2.0, 16, 0, 2.98, 1.2, true);
+    addDome(soudha, ctx, 0, 4.98, 1.2, 1.0, 0.9, { ribs: 8, accent: true });
     for (const [cx, cz] of [[-2.9, 0.0], [2.9, 0.0], [-2.9, 2.4], [2.9, 2.4]] as const) {
-      addCylinderLandmark(g, ctx, 0.12, 0.46, 1.6, 8, cx, 2.98, cz, true);
+      addCylinderLandmark(soudha, ctx, 0.12, 0.46, 1.6, 8, cx, 2.98, cz, true);
     }
     const colPts: number[] = [];
     for (let i = 0; i < 12; i++) {
@@ -2302,13 +2194,14 @@ function buildCityGroup(
     }
     const colGeo = new THREE.BufferGeometry();
     colGeo.setAttribute('position', new THREE.Float32BufferAttribute(colPts, 3));
-    g.add(new THREE.LineSegments(colGeo, mats.edgeMat));
+    soudha.add(new THREE.LineSegments(colGeo, mats.edgeMat));
     const flagMast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.6, 6), mats.busFrameMat);
     flagMast.position.set(0, 6.6, 1.2);
-    g.add(flagMast);
+    soudha.add(flagMast);
 
+    const kacheri = place(0, -3.6, 5.4, 0.2, -Math.PI / 2);
     // Attara Kacheri — red colonial High Court
-    addDetailedTower(g, ctx, { w: 4.4, h: 2.0, d: 1.8, x: 0, z: -3.6, matOverride: mats.brickMat, podium: true });
+    addDetailedTower(kacheri, ctx, { w: 4.4, h: 2.0, d: 1.8, x: 0, z: -3.6, matOverride: mats.brickMat, podium: true });
     const hcCols: number[] = [];
     for (let i = 0; i < 10; i++) {
       const cx = -1.9 + i * 0.42;
@@ -2316,30 +2209,37 @@ function buildCityGroup(
     }
     const hcGeo = new THREE.BufferGeometry();
     hcGeo.setAttribute('position', new THREE.Float32BufferAttribute(hcCols, 3));
-    g.add(new THREE.LineSegments(hcGeo, mats.subtleEdgeMat));
+    kacheri.add(new THREE.LineSegments(hcGeo, mats.subtleEdgeMat));
 
+    const ubCity = place(-6.2, -3.2, 4.6, 4.8);
+    const wtc = place(6.2, -3.0, -5.6, -4.4);
     // UB City golden glass + WTC + Kempegowda watchtower
     const ubMat = mats.makeGlowMat(pal.goldFoil, 0.07, 0.75, 0.22);
-    addDetailedTower(g, ctx, { w: 2.0, h: 8.4, d: 1.8, x: -6.2, z: -3.2, rotY: 0.2, accent: true, tiers: 2, podium: true, matOverride: ubMat, glowKind: 'gold' });
+    addDetailedTower(ubCity, ctx, { w: 2.0, h: 8.4, d: 1.8, x: -6.2, z: -3.2, rotY: 0.2, accent: true, tiers: 2, podium: true, matOverride: ubMat, glowKind: 'gold' });
     const heli = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 16), mats.roofMat);
     heli.position.set(-6.2, 8.5, -3.2);
-    g.add(heli);
-    addDetailedTower(g, ctx, { w: 1.9, h: 7.4, d: 1.7, x: 6.2, z: -3.0, rotY: -0.15, accent: true, tiers: 2, podium: true, spire: 1.6 });
-    addDetailedTower(g, ctx, { w: 0.9, h: 2.6, d: 0.9, x: -6.8, z: 4.8, matOverride: mats.concreteMat, crenel: true, windowBands: false });
+    ubCity.add(heli);
+    addDetailedTower(wtc, ctx, { w: 1.9, h: 7.4, d: 1.7, x: 6.2, z: -3.0, rotY: -0.15, accent: true, tiers: 2, podium: true, spire: 1.6 });
+    addDetailedTower(g, ctx, { w: 0.9, h: 2.6, d: 0.9, x: -4.3, z: 6.4, matOverride: mats.concreteMat, crenel: true, windowBands: false });
 
     // Lalbagh Glass House + gardens
+    const lh = { x: -0.9, z: 6.0, rot: 0.3 };
     const lhBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.55, 1.9), mats.fillMat);
-    lhBase.position.set(5.6, 0.275, 5.6);
+    lhBase.position.set(lh.x, 0.275, lh.z);
+    lhBase.rotation.y = lh.rot;
     lhBase.add(new THREE.LineSegments(new THREE.EdgesGeometry(lhBase.geometry), mats.edgeMat));
     g.add(lhBase);
-    addGlassVault(g, ctx, 5.6, 0.55, 5.6, 0.3, 3.0, 0.95);
-    for (let i = 0; i < 6; i++) addTree(g, ctx, 4.0 + rand() * 3.4, 4.2 + rand() * 3.0, 0.8 + rand() * 0.5);
+    addGlassVault(g, ctx, lh.x, 0.55, lh.z, lh.rot, 3.2, 0.95);
+    for (let i = 0; i < 6; i++) {
+      // Ring the trees around the house so none pokes through the glass.
+      const a = (i / 6) * Math.PI * 2 + 0.4;
+      addTree(g, ctx, lh.x + Math.cos(a) * 2.5, lh.z + Math.sin(a) * 1.9, 0.8 + rand() * 0.5);
+    }
 
     // Cubbon Park canopy
     for (let i = 0; i < 12; i++) {
-      const tx = -7.2 + rand() * 3.6;
-      const tz = 0.6 + rand() * 3.4;
-      if (Math.hypot(tx + 6.8, tz - 4.8) < 1.3) continue;
+      const tx = -3.8 + rand() * 7.2;
+      const tz = 2.7 + rand() * 1.4;
       addTree(g, ctx, tx, tz, 0.9 + rand() * 0.7);
     }
 
@@ -2380,9 +2280,8 @@ function buildCityGroup(
     guideLine.computeLineDistances();
     g.add(guideLine);
 
-    const train = new THREE.Group();
     const trainWinMat = mats.makeGlowMat(pal.windowEmissive, 0.3, 0.3, 0.3);
-    for (let c = 0; c < 3; c++) {
+    const cars = [0, 1, 2].map(() => {
       const car = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.44), mats.accentFillMat);
       body.add(new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry), mats.accentEdgeMat));
@@ -2390,34 +2289,29 @@ function buildCityGroup(
       const win = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.14, 0.46), trainWinMat);
       win.position.y = 0.06;
       car.add(win);
-      car.position.x = -c * 1.1;
-      train.add(car);
-    }
-    g.add(train);
-    registerGlow(ctx, new THREE.Vector3(0, 3.2, 0), trainWinMat, 'window', 0.3, 0.7, 20);
-    const trainPos = new THREE.Vector3();
-    const trainTan = new THREE.Vector3();
-    ctx.updaters.push((t, _dt, paused) => {
-      const u = paused ? 0.12 : (t * 0.028) % 1;
-      metroCurve.getPointAt(u, trainPos);
-      metroCurve.getTangentAt(u, trainTan);
-      train.position.set(trainPos.x, trainPos.y + 0.42, trainPos.z);
-      train.lookAt(trainPos.x + trainTan.x, trainPos.y + 0.42, trainPos.z + trainTan.z);
-      train.rotateY(-Math.PI / 2);
+      car.userData.dynamic = true;
+      g.add(car);
+      return car;
     });
+    registerGlow(ctx, new THREE.Vector3(0, 3.2, 0), trainWinMat, 'window', 0.3, 0.7, 20);
+    const trackLength = metroCurve.getLength();
+    const trainTan = new THREE.Vector3();
+    const placeTrain = (head: number) => {
+      cars.forEach((car, c) => {
+        const u = (head - (c * 1.08) / trackLength + 1) % 1;
+        metroCurve.getPointAt(u, car.position);
+        metroCurve.getTangentAt(u, trainTan);
+        car.position.y += 0.32; // deck top plus half a car
+        car.rotation.y = Math.atan2(-trainTan.z, trainTan.x); // city-local heading
+      });
+    };
+    placeTrain(0.12);
+    ctx.updaters.push((t, _dt, paused) => placeTrain(paused ? 0.12 : (t * 0.028) % 1));
 
-    const keepOut: Array<[number, number, number]> = [
-      [0, 1.2, 4.6], [0, -3.6, 3.0], [-6.2, -3.2, 2.4], [6.2, -3.0, 2.4],
-      [-6.8, 4.8, 1.4], [5.6, 5.6, 2.6], [-5.4, 2.2, 2.6],
-    ];
-    for (let i = 0; i < 14; i++) {
-      const a = rand() * Math.PI * 2;
-      const dist = 5.4 + rand() * 2.2;
-      const x = Math.cos(a) * dist;
-      const z = Math.sin(a) * dist;
-      if (blocked(x, z, keepOut)) continue;
-      addDetailedTower(g, ctx, { w: 1.1 + rand() * 1.1, h: 1.6 + rand() * 2.8, d: 1.1 + rand() * 1.1, x, z, rotY: rand() * 0.5 });
-    }
+    fill(['office', 'townhouse', 'tower', 'townhouse'], 9, [
+      [-0.6, 0.4, 4.0], [5.4, 0.2, 2.4], [4.6, 4.8, 1.7], [-5.6, -4.4, 1.7], [-0.9, 6.0, 2.5],
+      [-4.3, 6.4, 1.0], [0, 3.4, 2.4], [2.6, 3.4, 1.4], [-2.8, 3.4, 1.4],
+    ], 0.15, (x, z) => Math.hypot(x, z) < 7);
 
   } else if (cityId === 'chiayi') {
     addDissolvingStreetGrid(g, ctx, radius, 4.0, { seed: 206 });
@@ -2454,6 +2348,9 @@ function buildCityGroup(
     lake.scale.set(1.15, 1, 0.72);
     lake.position.set(0, 0.045, 4.0);
     g.add(lake);
+    const ripple = addWaterFlow(g, ctx, lakeGeo, true);
+    ripple.scale.copy(lake.scale);
+    ripple.position.set(0, 0.06, 4.0);
     for (const scaleR of [0.65, 1.0]) {
       const ringPts: THREE.Vector3[] = [];
       for (let i = 0; i <= 36; i++) {
@@ -2521,11 +2418,11 @@ function buildCityGroup(
     g.add(tropicRing);
 
     // Alishan ridges + forest railway trace dissolving into the edge
-    addRidgeLines(g, ctx, radius, -Math.PI / 2, 1.9, 3, 306);
+    addRidgeLines(g, ctx, radius, 0.4, 1.7, 3, 306); // Alishan, east-south-east
     const railPts: THREE.Vector3[] = [];
     for (let i = 0; i <= 20; i++) {
       const t = i / 20;
-      railPts.push(new THREE.Vector3(3.0 + t * 6.4, 0.1 + t * t * 1.4, -5.2 - t * 3.4 + Math.sin(t * 7) * 0.5));
+      railPts.push(new THREE.Vector3(3.0 + t * 6.6, 0.1 + t * t * 1.4, -5.4 + t * 2.2 + Math.sin(t * 7) * 0.5));
     }
     const railSegs: Array<[THREE.Vector3, THREE.Vector3]> = [];
     stripToSegments(railPts, railSegs);
@@ -2535,12 +2432,7 @@ function buildCityGroup(
       [0, -3.0, 2.4], [-4.8, -0.6, 2.4], [5.4, 1.2, 3.2], [0, 4.0, 4.6],
       [-6.2, 5.0, 2.9], [7.6, 3.6, 1.2], [0, 7.8, 2.2], [0, -4.5, 2.4],
     ];
-    for (let i = 0; i < 12; i++) {
-      const x = (rand() - 0.5) * 18;
-      const z = (rand() - 0.5) * 16;
-      if (Math.hypot(x, z) > 9.4 || blocked(x, z, keepOut)) continue;
-      addPitchedBlock(g, ctx, 1.3 + rand(), 1.2 + rand() * 1.8, 1.3 + rand(), x, z, rand() * 0.3, false, mats.roofMat);
-    }
+    fill(['townhouse', 'pilotis', 'townhouse'], 10, keepOut);
 
   } else if (cityId === 'chandigarh') {
     addDissolvingStreetGrid(g, ctx, radius, 4.2, { seed: 208 });
@@ -2557,8 +2449,9 @@ function buildCityGroup(
     }
     g.add(new THREE.LineSegments(buildDissolveSegments(roundSegs, mulberry32(1401), 0.35, 0.1), fx!.grid));
 
+    const secretariat = place(-2.4, -3.6, -6.2, -3.4, 0.45);
     // Secretariat — long slab with brise-soleil fin grid
-    addDetailedTower(g, ctx, { w: 7.0, h: 2.8, d: 1.7, x: -2.4, z: -3.6, accent: true, matOverride: mats.concreteMat, podium: true, windowBands: false });
+    addDetailedTower(secretariat, ctx, { w: 7.0, h: 2.8, d: 1.7, x: -2.4, z: -3.6, accent: true, matOverride: mats.concreteMat, podium: true, windowBands: false });
     const finPts: number[] = [];
     for (let i = 0; i <= 20; i++) {
       const fx0 = -5.8 + i * 0.34;
@@ -2570,11 +2463,12 @@ function buildCityGroup(
     }
     const finGeo = new THREE.BufferGeometry();
     finGeo.setAttribute('position', new THREE.Float32BufferAttribute(finPts, 3));
-    g.add(new THREE.LineSegments(finGeo, mats.edgeMat));
+    secretariat.add(new THREE.LineSegments(finGeo, mats.edgeMat));
 
+    const assembly = place(-6.2, 0.4, -2.4, -1.0);
     // Palace of Assembly — hyperboloid chimney over the portico
-    addDetailedTower(g, ctx, { w: 3.6, h: 2.4, d: 2.8, x: -6.2, z: 0.4, accent: true, matOverride: mats.concreteMat, podium: true, windowBands: false });
-    addHyperboloid(g, ctx, -6.2, 0.4, 1.25, 4.4, 2.4);
+    addDetailedTower(assembly, ctx, { w: 3.6, h: 2.4, d: 2.8, x: -6.2, z: 0.4, accent: true, matOverride: mats.concreteMat, podium: true, windowBands: false });
+    addHyperboloid(assembly, ctx, -6.2, 0.4, 1.25, 4.4, 2.4);
     const asmCols: number[] = [];
     for (let i = 0; i < 6; i++) {
       const cx = -7.6 + i * 0.56;
@@ -2582,20 +2476,21 @@ function buildCityGroup(
     }
     const asmGeo = new THREE.BufferGeometry();
     asmGeo.setAttribute('position', new THREE.Float32BufferAttribute(asmCols, 3));
-    g.add(new THREE.LineSegments(asmGeo, mats.edgeMat));
+    assembly.add(new THREE.LineSegments(asmGeo, mats.edgeMat));
 
+    const court = place(3.8, -1.2, 4.6, -0.5);
     // High Court — great parabolic arch, parasol roof, pilotis
-    addParabolicArch(g, ctx, 3.8, -1.2, 5.2, 4.0, 1.6, 0, mats.concreteMat);
+    addParabolicArch(court, ctx, 3.8, -1.2, 5.2, 4.0, 1.6, 0, mats.concreteMat);
     for (const wx of [1.5, 6.1]) {
       const wing = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.6, 1.6), mats.concreteMat);
       wing.position.set(wx, 1.3, -1.2);
       wing.add(new THREE.LineSegments(new THREE.EdgesGeometry(wing.geometry), mats.edgeMat));
-      g.add(wing);
+      court.add(wing);
     }
     const parasol = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.22, 2.1), mats.roofMat);
     parasol.position.set(3.8, 4.35, -1.2);
     parasol.add(new THREE.LineSegments(new THREE.EdgesGeometry(parasol.geometry), mats.accentEdgeMat));
-    g.add(parasol);
+    court.add(parasol);
     const hcPilotis: number[] = [];
     for (let i = 0; i < 7; i++) {
       const cx = 1.6 + i * 0.73;
@@ -2603,13 +2498,15 @@ function buildCityGroup(
     }
     const hcPGeo = new THREE.BufferGeometry();
     hcPGeo.setAttribute('position', new THREE.Float32BufferAttribute(hcPilotis, 3));
-    g.add(new THREE.LineSegments(hcPGeo, mats.subtleEdgeMat));
+    court.add(new THREE.LineSegments(hcPGeo, mats.subtleEdgeMat));
 
     // Open Hand — turns with the wind; Trench of Consideration nearby
-    const handPivot = addOpenHand(g, ctx, 0.4, 3.6);
+    const handPivot = addOpenHand(g, ctx, 2.4, -4.8);
+    handPivot.userData.dynamic = true;
     ctx.updaters.push((t, _dt, paused) => {
       handPivot.rotation.y = paused ? 0.4 : t * 0.12 + Math.sin(t * 0.3) * 0.25;
     });
+    const trench = place(-0.6, 6.0, 0.2, -4.8);
     const trenchSegs: Array<[THREE.Vector3, THREE.Vector3]> = [];
     const trenchPts = [
       new THREE.Vector3(-1.6, 0.06, 5.4), new THREE.Vector3(0.4, 0.06, 5.4),
@@ -2617,26 +2514,28 @@ function buildCityGroup(
       new THREE.Vector3(-1.6, 0.06, 5.4),
     ];
     stripToSegments(trenchPts, trenchSegs);
-    g.add(new THREE.LineSegments(buildDissolveSegments(trenchSegs, mulberry32(1501), 0.35, 0.12), fx!.avenue));
+    trench.add(new THREE.LineSegments(buildDissolveSegments(trenchSegs, mulberry32(1501), 0.35, 0.12), fx!.avenue));
 
+    const shadows = place(6.0, 4.0, 0.8, 1.7);
     // Tower of Shadows — open pavilion with deep fins
     const tosFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 2.2), mats.concreteMat);
     tosFrame.position.set(6.0, 2.3, 4.0);
     tosFrame.add(new THREE.LineSegments(new THREE.EdgesGeometry(tosFrame.geometry), mats.edgeMat));
-    g.add(tosFrame);
+    shadows.add(tosFrame);
     for (let i = 0; i < 4; i++) {
       const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.2, 2.0), mats.concreteMat);
       fin.position.set(5.2 + i * 0.55, 1.1, 4.0);
       fin.add(new THREE.LineSegments(new THREE.EdgesGeometry(fin.geometry), mats.subtleEdgeMat));
-      g.add(fin);
+      shadows.add(fin);
     }
 
+    const hillock = place(-5.6, 5.4, -1.9, -6.6);
     // Geometric Hill with spiral path
     for (let s = 0; s < 3; s++) {
       const mound = new THREE.Mesh(new THREE.ConeGeometry(2.0 - s * 0.55, 0.5, 16), mats.fillMat);
       mound.position.set(-5.6, 0.25 + s * 0.5, 5.4);
       mound.add(new THREE.LineSegments(new THREE.EdgesGeometry(mound.geometry, 26), mats.subtleEdgeMat));
-      g.add(mound);
+      hillock.add(mound);
     }
     const spiralPts: THREE.Vector3[] = [];
     for (let i = 0; i <= 40; i++) {
@@ -2647,8 +2546,9 @@ function buildCityGroup(
     }
     const spiralSegs: Array<[THREE.Vector3, THREE.Vector3]> = [];
     stripToSegments(spiralPts, spiralSegs);
-    g.add(new THREE.LineSegments(buildDissolveSegments(spiralSegs, mulberry32(1601), 0.32, 0.14), fx!.avenue));
+    hillock.add(new THREE.LineSegments(buildDissolveSegments(spiralSegs, mulberry32(1601), 0.32, 0.14), fx!.avenue));
 
+    const sukhnaLake = place(8.8, 6.0, 8.6, 3.6);
     // Sukhna Lake — dissolving shoreline disc + boat
     const sukhnaGeo = new THREE.CircleGeometry(2.4, 40);
     sukhnaGeo.rotateX(-Math.PI / 2);
@@ -2656,33 +2556,27 @@ function buildCityGroup(
     const sukhnaMat = makeDiscMaterial(pal.waterBase, pal.edgePrimary, 0.78, 2.7, 'sea', 0.1, new THREE.Vector2(8.8, 6.0));
     const sukhna = new THREE.Mesh(sukhnaGeo, sukhnaMat);
     sukhna.position.y = 0.045;
-    g.add(sukhna);
+    sukhnaLake.add(sukhna);
     ctx.shaderFades.push({ mat: sukhnaMat, base: 0.78 });
+    addWaterFlow(sukhnaLake, ctx, sukhnaGeo, true).position.y = 0.06;
+    keepClear(g, { x: 8.6, z: 3.6, r: 2.8 });
     const boat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.16), mats.accentFillMat);
     boat.position.set(8.6, 0.1, 5.8);
     boat.rotation.y = 0.6;
-    g.add(boat);
+    sukhnaLake.add(boat);
 
     // Shivalik hills to the north + avenue trees
     addRidgeLines(g, ctx, radius, -Math.PI / 2, 2.0, 3, 308);
-    for (let i = 0; i < 10; i++) {
-      const tx = -8.4 + (i % 5) * 4.2;
-      const tz = i < 5 ? 2.1 : 6.3;
-      if (Math.hypot(tx - 6.0, tz - 4.0) < 1.8 || Math.hypot(tx + 5.6, tz - 5.4) < 2.4) continue;
-      addTree(g, ctx, tx + 0.9, tz, 0.9 + rand() * 0.4);
+    for (let i = 0; i < 9; i++) {
+      addTree(g, ctx, -7.6 + i * 1.9, 3.3, 0.9 + rand() * 0.4);
     }
 
-    const keepOut: Array<[number, number, number]> = [
-      [-2.4, -3.6, 4.4], [-6.2, 0.4, 2.8], [3.8, -1.2, 3.4], [0.4, 3.6, 2.0],
-      [6.0, 4.0, 1.8], [-5.6, 5.4, 2.6], [8.8, 6.0, 3.0], [-0.6, 6.0, 1.6],
-    ];
-    for (let r = -2; r <= 2; r++) {
-      for (let c = -2; c <= 2; c++) {
-        const x = c * 4.2;
-        const z = r * 4.2;
-        if (Math.hypot(x, z) > 9.8 || blocked(x, z, keepOut)) continue;
-        addDetailedTower(g, ctx, { w: 2.2, h: 1.2 + rand() * 2.1, d: 2.2, x, z, matOverride: mats.concreteMat, podium: rand() > 0.5, windowBands: false });
-      }
+    // Sector housing on the city side, to the south-west of the Capitol.
+    for (const [i, [x, z]] of ([
+      [-7.2, 1.4], [-6.4, 5.2], [-2.8, 5.2], [0.8, 5.2], [4.4, 5.2],
+      [-4.6, 8.0], [-1.0, 8.0], [2.6, 8.0], [6.6, -5.0],
+    ] as const).entries()) {
+      kit(i % 3 === 0 ? 'office' : 'pilotis', x, z, 0, 0.95, 0.85 + rand() * 0.25);
     }
   }
 
@@ -2762,9 +2656,12 @@ export function initCityFlight(): void {
       if (!targetId) return;
       const el = document.querySelector<HTMLElement>(`[data-city-anchor="${targetId}"]`);
       if (el) {
-        el.scrollIntoView({
+        // Land where computeScrollTargetT reads exactly this city, not between two of them.
+        const r = el.getBoundingClientRect();
+        const focus = Math.min(r.height * 0.32, 220) - window.innerHeight * 0.42;
+        window.scrollTo({
+          top: targetId === 'hera' ? 0 : window.scrollY + r.top + focus,
           behavior: motionPaused ? 'auto' : 'smooth',
-          block: targetId === 'hera' ? 'start' : 'center',
         });
       }
     });
@@ -2867,12 +2764,7 @@ export function initCityFlight(): void {
     subtleEdgeMat: new THREE.LineBasicMaterial({ color: pal.edgeSubtle, transparent: true, opacity: isDark() ? 0.24 : 0.42 }),
     goldMat: new THREE.MeshStandardMaterial({ color: pal.goldFoil, emissive: pal.goldFoil, emissiveIntensity: isDark() ? 0.14 : 0.24, metalness: isDark() ? 0.84 : 0.4, roughness: 0.28 }),
     busFrameMat: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.38 }),
-    solarMat: new THREE.MeshStandardMaterial({ color: pal.solarPanel, emissive: pal.solarGrid, emissiveIntensity: 0.1, metalness: 0.78, roughness: 0.22 }),
-    solarGridMat: new THREE.LineBasicMaterial({ color: pal.solarGrid, transparent: true, opacity: 0.68 }),
-    dishMat: new THREE.MeshStandardMaterial({ color: pal.dish, metalness: 0.35, roughness: 0.42, side: THREE.DoubleSide }),
-    thrusterMat: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.28, side: THREE.DoubleSide }),
-    asteroidMat: new THREE.MeshStandardMaterial({ color: pal.asteroid, metalness: 0.1, roughness: 0.9, flatShading: true }),
-    telemetryDashMat: new THREE.LineDashedMaterial({ color: pal.edgeAccent, dashSize: 0.72, gapSize: 0.52, transparent: true, opacity: isDark() ? 0.54 : 0.68 }),
+    telemetryDashMat: new THREE.LineDashedMaterial({ color: pal.edgeAccent, dashSize: 0.72, gapSize: 0.52, transparent: true, opacity: isDark() ? 0.34 : 0.5 }),
     makeGlowMat,
   };
 
@@ -2888,33 +2780,19 @@ export function initCityFlight(): void {
     new THREE.Vector3(13, 0, -364),
   ];
 
+  // Cool light spreading from the centre of whichever city is in view. No visible source.
+  const coreLight = new THREE.PointLight(CORE_LIGHT, 0, 17, 1.3);
+  scene.add(coreLight);
+
   const illuminables: IlluminableEntry[] = [];
 
-  const heraCtx: WaypointBuildContext = {
-    cityWorldPos: waypointPositions[0],
-    scale: 1,
-    illuminables,
-    mats,
-    pal,
-    updaters: [],
-    fades: [],
-    shaderFades: [],
-    radius: 12,
-  };
-  const heraObj = buildHeraSpacecraft(heraCtx);
-  heraObj.group.position.copy(waypointPositions[0]);
-  scene.add(heraObj.group);
-
-  const satLinkLines: THREE.Line[] = heraObj.cubesats.map(() => {
-    const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-    const line = new THREE.Line(lineGeo, mats.telemetryDashMat);
-    heraObj.group.add(line);
-    return line;
-  });
+  const hera = createHeraScene(renderer, scene, waypointPositions[0], isDark());
 
   const CITY_SCALE = 0.66;
   const baseMistTex = makeBaseMistTexture();
   const cityEntries: CitySceneEntry[] = [];
+  const coreUniforms: CoreUniforms[] = [];
+  const coreStrength = (dark: boolean) => (dark ? 1 : 0.3);
 
   const createCityMaterials = (radius: number, seed: number): CityMaterials => {
     const fillMat = mats.fillMat.clone();
@@ -2951,15 +2829,15 @@ export function initCityFlight(): void {
       { mat: concreteMat, base: 0.92 },
       { mat: foliageMat, base: 0.92 },
       { mat: glassMat, base: 0.42 },
-      { mat: edgeMat, base: 0.8 },
-      { mat: accentEdgeMat, base: 0.94 },
-      { mat: subtleEdgeMat, base: 0.24 },
+      { mat: edgeMat, base: 0.42 },
+      { mat: accentEdgeMat, base: 0.45 },
+      { mat: subtleEdgeMat, base: 0.18 },
       { mat: mistMat, base: 0.38 },
       { mat: glowMat, base: 0.16 },
     ];
     const shaderFades: ShaderFadeEntry[] = [
-      { mat: fx.grid, base: 0.42 },
-      { mat: fx.avenue, base: 0.52 },
+      { mat: fx.grid, base: 0.28 },
+      { mat: fx.avenue, base: 0.26 },
       { mat: fx.platform, base: 0.55 },
     ];
     void seed;
@@ -2972,6 +2850,18 @@ export function initCityFlight(): void {
   for (let i = 1; i < CITIES.length; i++) {
     const radius = CITY_RADIUS[CITIES[i].id];
     const cityMats = createCityMaterials(radius, 500 + i * 31);
+    const core: CoreUniforms = {
+      uCorePos: { value: new THREE.Vector3(waypointPositions[i].x, 2.4, waypointPositions[i].z) },
+      uCoreColor: { value: new THREE.Color(CORE_LIGHT) },
+      uCoreStrength: { value: coreStrength(isDark()) },
+    };
+    coreUniforms.push(core);
+    for (const m of [
+      cityMats.fillMat, cityMats.accentFillMat, cityMats.roofMat, cityMats.terracottaMat,
+      cityMats.brickMat, cityMats.concreteMat, cityMats.foliageMat,
+    ]) {
+      litByCore(m, core);
+    }
     const cityIlluminables: IlluminableEntry[] = [];
     const cityUpdaters: CityUpdater[] = [];
     const ctx: WaypointBuildContext = {
@@ -2993,6 +2883,7 @@ export function initCityFlight(): void {
         accentEdgeMat: cityMats.accentEdgeMat,
         subtleEdgeMat: cityMats.subtleEdgeMat,
         glowMat: cityMats.glowMat,
+        makeGlowMat: (...args) => litByCore(mats.makeGlowMat(...args), core),
       },
       pal,
       fx: cityMats.fx,
@@ -3002,6 +2893,19 @@ export function initCityFlight(): void {
       radius,
     };
     const cityGroup = buildCityGroup(CITIES[i].id, i, ctx, cityMats.mistMat);
+    const edge = buildCityEdge(
+      cityGroup,
+      cityGroup.userData.mountain ? 'alpine' : 'firefly',
+      radius,
+      900 + i * 53,
+      (cityGroup.userData.keepClear ?? []) as KeepClear[],
+      isDark()
+    );
+    cityGroup.add(edge.group);
+    cityMats.shaderFades.push(...edge.shaderFades);
+    // Plants are placed against the individual buildings first, then everything still is merged.
+    edge.group.userData.dynamic = true;
+    bakeStatic(cityGroup);
     cityGroup.scale.setScalar(CITY_SCALE);
     cityGroup.position.copy(waypointPositions[i]);
     scene.add(cityGroup);
@@ -3171,24 +3075,23 @@ export function initCityFlight(): void {
         } else if (role === 'skirt') {
           (u.uColor.value as THREE.Color).setHex(pal.concrete);
           (u.uEdgeColor.value as THREE.Color).setHex(pal.edgePrimary);
+        } else if (role.startsWith('edge')) {
+          u.uDark.value = dark ? 1 : 0;
         } else if (role === 'sea') {
           (u.uColor.value as THREE.Color).setHex(pal.waterBase);
           (u.uEdgeColor.value as THREE.Color).setHex(pal.edgePrimary);
         }
       }
     }
+    for (const core of coreUniforms) core.uCoreStrength.value = coreStrength(dark);
     for (const cc of curtainClouds) cc.mat.color.setHex(dark ? cc.darkHex : cc.lightHex);
     mats.goldMat.color.setHex(pal.goldFoil);
     mats.goldMat.emissive.setHex(pal.goldFoil);
     mats.goldMat.metalness = dark ? 0.84 : 0.4;
     mats.goldMat.emissiveIntensity = dark ? 0.14 : 0.24;
-    mats.solarMat.color.setHex(pal.solarPanel);
-    mats.solarMat.emissive.setHex(pal.solarGrid);
-    mats.solarGridMat.color.setHex(pal.solarGrid);
-    mats.dishMat.color.setHex(pal.dish);
-    mats.asteroidMat.color.setHex(pal.asteroid);
+    hera.setTheme(dark);
     mats.telemetryDashMat.color.setHex(pal.edgeAccent);
-    mats.telemetryDashMat.opacity = dark ? 0.54 : 0.68;
+    mats.telemetryDashMat.opacity = dark ? 0.34 : 0.5;
     starLayerSmall.mat.color.setHex(pal.starPrimary);
     starLayerBright.mat.color.setHex(pal.starBright);
     for (const c of clouds) c.mat.color.setHex(pal.cloudTint);
@@ -3196,9 +3099,6 @@ export function initCityFlight(): void {
       if (entry.kind === 'gold') {
         entry.material.color.setHex(pal.goldFoil);
         entry.material.emissive.setHex(pal.goldFoil);
-      } else if (entry.kind === 'solar') {
-        entry.material.color.setHex(pal.solarPanel);
-        entry.material.emissive.setHex(pal.solarGrid);
       } else if (entry.kind === 'window') {
         entry.material.color.setHex(pal.windowEmissive);
         entry.material.emissive.setHex(pal.windowEmissive);
@@ -3252,16 +3152,25 @@ export function initCityFlight(): void {
   let isDragging = false;
   let lastX = 0;
   let lastY = 0;
-  let targetYaw = 0;
-  let targetPitch = 0;
+  // The view is what you dragged it to, plus a slight sway that follows the pointer.
+  let dragYaw = 0;
+  let dragPitch = 0;
+  let swayYaw = 0;
+  let swayPitch = 0;
   let yaw = 0;
   let pitch = 0;
+  let draggedCity = -1;
+
+  const stopDrag = () => {
+    isDragging = false;
+    document.documentElement.classList.remove('is-dragging-city');
+  };
 
   window.addEventListener('pointerdown', (ev) => {
-    if (window.innerWidth < 1100) return;
-    const t = ev.target as HTMLElement | null;
-    if (t?.closest('a, button, input, select, textarea, .card, .flight-hud, header, footer')) return;
+    if (ev.pointerType === 'touch' || ev.button !== 0 || !canDragCity(ev.target)) return;
+    ev.preventDefault();
     isDragging = true;
+    document.documentElement.classList.add('is-dragging-city');
     lastX = ev.clientX;
     lastY = ev.clientY;
   });
@@ -3274,16 +3183,24 @@ export function initCityFlight(): void {
       const dy = ev.clientY - lastY;
       lastX = ev.clientX;
       lastY = ev.clientY;
-      targetYaw = Math.max(-0.9, Math.min(0.9, targetYaw - dx * 0.0055));
-      targetPitch = Math.max(-0.22, Math.min(0.28, targetPitch + dy * 0.0038));
+      dragYaw = Math.max(-1.6, Math.min(1.6, dragYaw - dx * 0.0055));
+      dragPitch = Math.max(-0.22, Math.min(0.28, dragPitch + dy * 0.0038));
     } else {
-      targetYaw = THREE.MathUtils.lerp(targetYaw, pointerNDC.x * 0.12, 0.045);
-      targetPitch = THREE.MathUtils.lerp(targetPitch, -pointerNDC.y * 0.06, 0.045);
+      swayYaw = THREE.MathUtils.lerp(swayYaw, pointerNDC.x * 0.12, 0.045);
+      swayPitch = THREE.MathUtils.lerp(swayPitch, -pointerNDC.y * 0.06, 0.045);
     }
   }, { passive: true });
 
-  window.addEventListener('pointerup', () => {
-    isDragging = false;
+  window.addEventListener('pointerup', stopDrag);
+  window.addEventListener('pointercancel', stopDrag);
+  window.addEventListener('blur', stopDrag);
+
+  // Double-click on the backdrop puts the city back to its starting view.
+  window.addEventListener('dblclick', (ev) => {
+    if (!canDragCity(ev.target)) return;
+    ev.preventDefault();
+    dragYaw = 0;
+    dragPitch = 0;
   });
 
   let currentT = computeScrollTargetT();
@@ -3357,7 +3274,13 @@ export function initCityFlight(): void {
       c.mat.opacity = baseOp * cloudFade;
     }
 
-    heraObj.group.visible = safeT < 0.95;
+    // City lights step back in space so the sun can shape the spacecraft and asteroids.
+    const cityLight = 1 - 0.8 * spaceFade;
+    ambientLight.intensity = pal.ambientIntensity * cityLight;
+    hemiLight.intensity = pal.hemiIntensity * cityLight;
+    dirLight.intensity = pal.dirIntensity * (1 - spaceFade);
+    fillDirLight.intensity = pal.fillDirIntensity * (1 - spaceFade);
+    hera.update(motionPaused ? 0 : safeElapsed, spaceFade);
     for (let i = 0; i < cityEntries.length; i++) {
       const cityIdx = i + 1;
       const entry = cityEntries[i];
@@ -3379,6 +3302,10 @@ export function initCityFlight(): void {
       for (const updater of entry.updaters) updater(safeElapsed, dt, motionPaused);
     }
 
+    const nearIdx = Math.max(1, Math.round(safeT));
+    coreLight.position.set(waypointPositions[nearIdx].x, 4.6, waypointPositions[nearIdx].z);
+    coreLight.intensity = (dark ? 13 : 5) * (1 - smoothstep(0.16, 0.5, Math.abs(safeT - nearIdx)));
+
     const betweenWave = Math.sin(f * Math.PI);
     const atmoMask = smoothstep(0.22, 0.58, safeT);
     const cover = smoothstep(0.1, 0.9, betweenWave) * atmoMask;
@@ -3394,55 +3321,6 @@ export function initCityFlight(): void {
         cc.sprite.scale.set(cc.baseW * sMul, cc.baseH * sMul, 1);
         cc.mat.opacity = (dark ? cc.darkOp : cc.lightOp) * cover;
       }
-    }
-
-    {
-      const orbT = motionPaused ? 0 : safeElapsed;
-      heraObj.craft.rotation.y = -0.46 + (motionPaused ? 0 : Math.sin(orbT * 0.2) * 0.08);
-      heraObj.craft.position.y = -0.5 + (motionPaused ? 0 : Math.sin(orbT * 0.52) * 0.45);
-
-      heraObj.cubesats.forEach((cs, idx) => {
-        const d = cs.userData as {
-          centerX: number; centerY: number; centerZ: number;
-          radiusX: number; radiusY: number; radiusZ: number;
-          angle: number; speed: number;
-        };
-        const a = d.angle + orbT * d.speed;
-        cs.position.set(
-          d.centerX + Math.cos(a) * d.radiusX,
-          d.centerY + Math.sin(a * 1.15) * d.radiusY,
-          d.centerZ + Math.sin(a) * d.radiusZ
-        );
-        cs.rotation.y = -a * 0.8;
-        const posAttr = satLinkLines[idx].geometry.getAttribute('position') as THREE.BufferAttribute;
-        posAttr.setXYZ(0, heraObj.craft.position.x, heraObj.craft.position.y + 0.3, heraObj.craft.position.z);
-        posAttr.setXYZ(1, cs.position.x, cs.position.y, cs.position.z);
-        posAttr.needsUpdate = true;
-        satLinkLines[idx].computeLineDistances();
-      });
-
-      const dAng = orbT * 0.24;
-      heraObj.dimorphos.position.set(
-        heraObj.didymosCenter.x + Math.cos(dAng + 2.95) * 5.8,
-        heraObj.didymosCenter.y + Math.sin(dAng + 2.95) * 1.35,
-        heraObj.didymosCenter.z + Math.sin(dAng + 2.95) * 5.8
-      );
-      heraObj.dimorphos.rotation.y = orbT * 0.38;
-      heraObj.didymos.rotation.y = orbT * 0.14;
-
-      const altPos = heraObj.altimeterLine.geometry.getAttribute('position') as THREE.BufferAttribute;
-      altPos.setXYZ(0, heraObj.craft.position.x + 0.8, heraObj.craft.position.y + 1.5, heraObj.craft.position.z - 0.5);
-      altPos.setXYZ(1, heraObj.dimorphos.position.x, heraObj.dimorphos.position.y, heraObj.dimorphos.position.z);
-      altPos.needsUpdate = true;
-      heraObj.altimeterLine.computeLineDistances();
-
-      heraObj.waveRings.forEach((rm, idx) => {
-        const phase = ((motionPaused ? 0.18 : orbT * 0.56) + idx * 0.33) % 1;
-        rm.position.z = 2.9 + phase * 5.0;
-        const sc = 0.72 + phase * 1.75;
-        rm.scale.set(sc, sc, 1);
-        (rm.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.38;
-      });
     }
 
     renderer.render(scene, camera);
@@ -3483,8 +3361,14 @@ export function initCityFlight(): void {
     if (motionPaused && !isDragging) return;
     targetT = computeScrollTargetT();
     currentT += (targetT - currentT) * 0.085;
-    yaw += (targetYaw - yaw) * 0.08;
-    pitch += (targetPitch - pitch) * 0.08;
+    // Each city opens at its own view, not at the angle the last one was left at.
+    if (Math.round(currentT) !== draggedCity) {
+      draggedCity = Math.round(currentT);
+      dragYaw = 0;
+      dragPitch = 0;
+    }
+    yaw += (dragYaw + swayYaw - yaw) * 0.08;
+    pitch += (dragPitch + swayPitch - pitch) * 0.08;
     setActiveCity(Math.round(currentT));
     renderFrame(elapsed);
   };
@@ -3996,11 +3880,6 @@ export function initCityStyleShowcase(containerSelector = '[data-style-preset]')
       glowMat: new THREE.MeshBasicMaterial({ map: baseMistTex, color: sp.glowColor, transparent: true, opacity: sp.glowOpacity, depthWrite: false }),
       goldMat: stdMat(pal.goldFoil, sp.opacityAccent, 0.8, 0.3),
       busFrameMat: stdMat(0x475569, sp.opacityFill),
-      solarMat: stdMat(pal.solarPanel, sp.opacityFill),
-      solarGridMat: new THREE.LineBasicMaterial({ color: sp.edgePrimary, transparent: true, opacity: 0.6 }),
-      dishMat: stdMat(pal.dish, sp.opacityAccent),
-      thrusterMat: stdMat(0x94a3b8, sp.opacityFill),
-      asteroidMat: stdMat(pal.asteroid, sp.opacityFill),
       telemetryDashMat: new THREE.LineDashedMaterial({ color: sp.edgeAccent, dashSize: 0.7, gapSize: 0.5, transparent: true, opacity: 0.5 }),
       makeGlowMat,
     };
@@ -4164,7 +4043,6 @@ export function initCityStyleShowcase(containerSelector = '[data-style-preset]')
     snapshotLine(mats.edgeMat);
     snapshotLine(mats.accentEdgeMat);
     snapshotLine(mats.subtleEdgeMat, true);
-    snapshotLine(mats.solarGridMat, true);
     snapshotLine(mats.telemetryDashMat, true);
     for (const nm of inst.neonEdgeMats) snapshotLine(nm);
 

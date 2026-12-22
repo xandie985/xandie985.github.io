@@ -1,0 +1,75 @@
+---
+import { render, type CollectionEntry } from 'astro:content';
+import TechBadge from './TechBadge.astro';
+import CaseDialog from './CaseDialog.astro';
+
+interface Props {
+  projects: CollectionEntry<'projects'>[];
+}
+
+const { projects } = Astro.props;
+const studies = await Promise.all(
+  projects.map(async (project) => ({
+    id: project.id,
+    data: project.data,
+    Content: (await render(project)).Content,
+  }))
+);
+---
+
+<CaseDialog noun="project" />
+
+{studies.map(({ id, data, Content }) => (
+  <template
+    data-case-template={id}
+    data-case-title={data.title}
+    data-case-href={`/projects/${id}/`}
+  >
+    <header class="case-dialog__header">
+      <div class="case-dialog__row">
+        <span class="pill pill--accent">{data.category}</span>
+        <span class="pill pill--emerald">{data.highlight}</span>
+        <span class="mono case-dialog__year tabular">{data.year}</span>
+      </div>
+      <h2 class="case-dialog__title">{data.title}</h2>
+      <p class="case-dialog__tagline">{data.tagline}</p>
+      <p class="case-dialog__summary">{data.summary}</p>
+      <div class="case-dialog__row">
+        <a class="btn btn--primary" href={data.repoUrl} target="_blank" rel="noopener noreferrer">
+          View GitHub Repository <span aria-hidden="true">↗</span>
+        </a>
+        {data.demoUrl && (
+          <a class="btn" href={data.demoUrl} target="_blank" rel="noopener noreferrer">
+            Launch Live Demo <span aria-hidden="true">↗</span>
+          </a>
+        )}
+        {data.videoUrl && (
+          <a class="btn" href={data.videoUrl} target="_blank" rel="noopener noreferrer">
+            Watch Demo Video <span aria-hidden="true">↗</span>
+          </a>
+        )}
+      </div>
+      <ul class="case-dialog__list case-dialog__row" role="list" aria-label={`Stack used in ${data.title}`}>
+        {data.stack.map((tech) => (
+          <TechBadge label={tech} />
+        ))}
+      </ul>
+    </header>
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    {data.extraLinks && data.extraLinks.length > 0 && (
+      <ul class="case-dialog__list case-dialog__row" role="list" aria-label="Related links">
+        {data.extraLinks.map((item) => (
+          <li>
+            <a class="btn" href={item.url} target="_blank" rel="noopener noreferrer">
+              {item.label} <span aria-hidden="true">↗</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </template>
+))}

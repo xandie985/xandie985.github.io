@@ -1,75 +1,148 @@
 ---
+/*
+ * Mouse cursor: a dot that sits exactly on the pointer and a ring that follows it.
+ * The ring says what a click or drag will do. Touch and forced-colour users keep the system one.
+ */
 ---
 
 <div id="adaptive-cursor" class="adaptive-cursor" aria-hidden="true"></div>
+<div id="adaptive-cursor-ring" class="adaptive-cursor-ring" aria-hidden="true">
+  <span class="adaptive-cursor-label"></span>
+</div>
 <div id="adaptive-cursor-pulse" class="adaptive-cursor-pulse" aria-hidden="true"></div>
 
-<style>
+<style is:global>
   .adaptive-cursor,
+  .adaptive-cursor-ring,
   .adaptive-cursor-pulse {
     display: none;
   }
 
-  @media (hover: hover) and (pointer: fine) {
-    :global(html.has-adaptive-cursor),
-    :global(html.has-adaptive-cursor *) {
+  html.is-dragging-city,
+  html.is-dragging-city * {
+    user-select: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+    html.has-adaptive-cursor,
+    html.has-adaptive-cursor * {
       cursor: none !important;
     }
 
-    .adaptive-cursor {
-      display: block;
-      position: fixed;
-      inset-block-start: 0;
-      inset-inline-start: 0;
-      inline-size: 12px;
-      block-size: 12px;
-      border-radius: 999px;
-      background-color: #ffffff;
-      border: 1.5px solid #ffffff;
-      mix-blend-mode: difference;
-      pointer-events: none;
-      z-index: 9999;
-      opacity: 0;
-      will-change: transform, opacity;
-      transition:
-        inline-size 160ms ease-out,
-        block-size 160ms ease-out,
-        background-color 160ms ease-out,
-        opacity 140ms ease-out;
-    }
-
-    .adaptive-cursor.is-visible {
-      opacity: 1;
-    }
-
-    .adaptive-cursor.is-interactive {
-      inline-size: 32px;
-      block-size: 32px;
-      background-color: transparent;
-    }
-
-    .adaptive-cursor.is-pressed {
-      scale: 0.76;
-    }
-
+    .adaptive-cursor,
+    .adaptive-cursor-ring,
     .adaptive-cursor-pulse {
       display: block;
       position: fixed;
       inset-block-start: 0;
       inset-inline-start: 0;
-      inline-size: 18px;
-      block-size: 18px;
       border-radius: 999px;
-      border: 1px solid #ffffff;
-      mix-blend-mode: difference;
       pointer-events: none;
-      z-index: 9998;
       opacity: 0;
-      will-change: transform, opacity;
+    }
+
+    html.has-adaptive-cursor .adaptive-cursor,
+    html.has-adaptive-cursor .adaptive-cursor-ring {
+      opacity: 1;
+    }
+
+    .adaptive-cursor {
+      z-index: 9999;
+      inline-size: 7px;
+      block-size: 7px;
+      background-color: #fff;
+      mix-blend-mode: difference;
+      transition:
+        inline-size 120ms ease-out,
+        block-size 120ms ease-out,
+        border-radius 120ms ease-out,
+        opacity 120ms ease-out;
+    }
+
+    /* Over running text the dot becomes a caret, so selecting stays precise. */
+    .adaptive-cursor[data-state='text'] {
+      inline-size: 2px;
+      block-size: 20px;
+      border-radius: 1px;
+    }
+
+    .adaptive-cursor-ring {
+      z-index: 9998;
+      display: grid;
+      place-items: center;
+      inline-size: 30px;
+      block-size: 30px;
+      border: 1.5px solid #fff;
+      mix-blend-mode: difference;
+      transition:
+        inline-size 180ms ease-out,
+        block-size 180ms ease-out,
+        background-color 180ms ease-out,
+        border-color 180ms ease-out,
+        scale 120ms ease-out,
+        opacity 120ms ease-out;
+    }
+
+    .adaptive-cursor-ring[data-state='link'] {
+      inline-size: 46px;
+      block-size: 46px;
+      background-color: rgb(255 255 255 / 0.14);
+    }
+
+    html.has-adaptive-cursor .adaptive-cursor-ring[data-state='text'] {
+      opacity: 0;
+    }
+
+    /* A word rides just under the pointer, so it never hides the thing being pointed at. */
+    .adaptive-cursor-ring[data-state='label'] {
+      inline-size: max-content;
+      block-size: auto;
+      margin-block-start: 28px;
+      padding: 0.22rem 0.6rem;
+      border-color: var(--accent);
+      background-color: var(--accent);
+      color: var(--bg);
+      mix-blend-mode: normal;
+      transition: scale 120ms ease-out, opacity 120ms ease-out;
+    }
+
+    /* Near the bottom edge the word moves above instead. */
+    .adaptive-cursor-ring[data-state='label'][data-flip] {
+      margin-block-start: -28px;
+    }
+
+    .adaptive-cursor-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    .adaptive-cursor-ring.is-pressed {
+      scale: 0.82;
+    }
+
+    .adaptive-cursor-pulse {
+      z-index: 9997;
+      inline-size: 30px;
+      block-size: 30px;
+      border: 1px solid var(--accent);
+    }
+
+    /* A soft light follows the pointer across cards. */
+    html.has-adaptive-cursor .card:hover {
+      background-image: radial-gradient(
+        18rem circle at var(--mx, 50%) var(--my, 50%),
+        color-mix(in srgb, var(--accent) 11%, transparent),
+        transparent 70%
+      );
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .adaptive-cursor {
+      .adaptive-cursor,
+      .adaptive-cursor-ring {
         transition: none;
       }
 
@@ -81,145 +154,152 @@
 </style>
 
 <script>
-  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+  import { canDragCity } from '../scripts/dragZone';
+
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine) and (forced-colors: none)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const dot = document.getElementById('adaptive-cursor');
+  const ring = document.getElementById('adaptive-cursor-ring');
   const pulse = document.getElementById('adaptive-cursor-pulse');
+  const label = ring?.querySelector<HTMLElement>('.adaptive-cursor-label');
   const root = document.documentElement;
 
-  if (dot && pulse && finePointer.matches) {
-    const INTERACTIVE_SELECTOR =
-      'a, button, [role="button"], summary, input, select, textarea, .btn, .social-chip, .waypoint-btn, .theme-toggle';
+  if (dot && ring && pulse && label && finePointer.matches) {
+    const INTERACTIVE = 'a, button, [role="button"], summary, input, select, textarea, label';
+    const TEXT = 'p, li, h1, h2, h3, h4, dt, dd, pre, code, td, th';
 
-    let targetX = -100;
-    let targetY = -100;
-    let currentX = -100;
-    let currentY = -100;
-    let visible = false;
-    let rafId = 0;
-    let pulseAnim: Animation | null = null;
+    let x = -100;
+    let y = -100;
+    let ringX = -100;
+    let ringY = -100;
+    let frame = 0;
+    let down = false;
+    let dragging = false;
 
-    const isMotionPaused = () =>
+    const still = () =>
       reducedMotion.matches ||
       Boolean((window as unknown as { __portfolioMotionPaused?: boolean }).__portfolioMotionPaused);
 
-    const setPos = (el: HTMLElement, x: number, y: number) => {
-      el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+    const at = (el: HTMLElement, px: number, py: number) => {
+      el.style.translate = `calc(${px}px - 50%) calc(${py}px - 50%)`;
     };
 
-    const tick = () => {
-      rafId = 0;
-      if (isMotionPaused()) {
-        currentX = targetX;
-        currentY = targetY;
-        setPos(dot, currentX, currentY);
-        return;
-      }
-      const dx = targetX - currentX;
-      const dy = targetY - currentY;
-      currentX += dx * 0.28;
-      currentY += dy * 0.28;
-      setPos(dot, currentX, currentY);
-
-      if (Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        currentX = targetX;
-        currentY = targetY;
-        setPos(dot, currentX, currentY);
-      }
+    const follow = () => {
+      frame = 0;
+      const k = still() ? 1 : 0.3;
+      ringX += (x - ringX) * k;
+      ringY += (y - ringY) * k;
+      at(ring, ringX, ringY);
+      if (Math.abs(x - ringX) > 0.2 || Math.abs(y - ringY) > 0.2) frame = requestAnimationFrame(follow);
     };
 
-    const schedule = () => {
-      if (!rafId) rafId = requestAnimationFrame(tick);
+    /** What the thing under the pointer will do: [look, word]. */
+    const describe = (el: Element | null): [string, string] => {
+      if (dragging) return ['label', 'Turning'];
+      if (!el) return ['', ''];
+      if (el.closest('button:disabled')) return ['', ''];
+      const card = el.closest('[data-dialog-id]');
+      if (card && !el.closest('.action-link, [data-dialog-ignore]')) return ['label', 'Open'];
+      const link = el.closest<HTMLAnchorElement>('a[href]');
+      if (link?.protocol === 'mailto:') return ['label', 'Email'];
+      if (link && link.target === '_blank') return ['label', 'Visit ↗'];
+      if (el.closest(INTERACTIVE)) return ['link', ''];
+      if (canDragCity(el)) return ['label', 'Drag'];
+      if (el.closest(TEXT)) return ['text', ''];
+      return ['', ''];
     };
 
-    const hideCursor = () => {
-      visible = false;
-      dot.classList.remove('is-visible', 'is-pressed', 'is-interactive');
+    const refresh = (el: Element | null) => {
+      const [state, word] = describe(el);
+      ring.toggleAttribute('data-flip', y > window.innerHeight - 56);
+      dot.dataset.state = state;
+      ring.dataset.state = state;
+      label.textContent = word;
+    };
+
+    const hide = () => {
       root.classList.remove('has-adaptive-cursor');
-    };
-
-    const updateInteractive = (target: EventTarget | null) => {
-      const el = target instanceof Element ? target : null;
-      dot.classList.toggle('is-interactive', Boolean(el?.closest(INTERACTIVE_SELECTOR)));
+      ring.classList.remove('is-pressed');
+      down = false;
     };
 
     window.addEventListener(
       'pointermove',
-      (ev) => {
-        if (ev.pointerType !== 'mouse' && ev.pointerType !== 'pen') {
-          hideCursor();
-          return;
-        }
-        targetX = ev.clientX;
-        targetY = ev.clientY;
-        if (!visible) {
-          visible = true;
-          currentX = targetX;
-          currentY = targetY;
-          setPos(dot, currentX, currentY);
-          dot.classList.add('is-visible');
+      (event) => {
+        if (event.pointerType === 'touch') return hide();
+        x = event.clientX;
+        y = event.clientY;
+        if (!root.classList.contains('has-adaptive-cursor')) {
+          ringX = x;
+          ringY = y;
+          at(ring, x, y);
           root.classList.add('has-adaptive-cursor');
         }
-        updateInteractive(ev.target);
-        if (isMotionPaused()) {
-          currentX = targetX;
-          currentY = targetY;
-          setPos(dot, currentX, currentY);
-        } else {
-          schedule();
+        at(dot, x, y);
+        const el = event.target instanceof Element ? event.target : null;
+        refresh(el);
+
+        const card = el?.closest<HTMLElement>('.card');
+        if (card) {
+          const box = card.getBoundingClientRect();
+          card.style.setProperty('--mx', `${x - box.left}px`);
+          card.style.setProperty('--my', `${y - box.top}px`);
         }
+        if (!frame) frame = requestAnimationFrame(follow);
       },
       { passive: true }
     );
 
-    window.addEventListener(
-      'pointerdown',
-      (ev) => {
-        if (ev.pointerType !== 'mouse' && ev.pointerType !== 'pen') {
-          hideCursor();
-          return;
-        }
-        dot.classList.add('is-pressed');
-        if (!isMotionPaused() && typeof pulse.animate === 'function') {
-          if (pulseAnim) pulseAnim.cancel();
-          const px = ev.clientX;
-          const py = ev.clientY;
-          pulseAnim = pulse.animate(
-            [
-              {
-                opacity: 0.72,
-                transform: `translate3d(${px}px, ${py}px, 0) translate(-50%, -50%) scale(0.75)`,
-              },
-              {
-                opacity: 0,
-                transform: `translate3d(${px}px, ${py}px, 0) translate(-50%, -50%) scale(2.4)`,
-              },
-            ],
-            { duration: 300, easing: 'ease-out', fill: 'forwards' }
-          );
-        }
-      },
-      { passive: true }
-    );
-
-    window.addEventListener(
-      'pointerup',
-      () => {
-        dot.classList.remove('is-pressed');
-      },
-      { passive: true }
-    );
-
-    document.addEventListener('pointerleave', hideCursor, { passive: true });
-    window.addEventListener('mouseout', (ev) => {
-      if (!ev.relatedTarget) hideCursor();
+    window.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'touch') return hide();
+      down = true;
+      const el = event.target instanceof Element ? event.target : null;
+      dragging = event.button === 0 && canDragCity(el);
+      ring.classList.add('is-pressed');
+      refresh(el);
+      if (!still() && !dragging) {
+        const place = `calc(${event.clientX}px - 50%) calc(${event.clientY}px - 50%)`;
+        pulse.animate(
+          [
+            { opacity: 0.8, translate: place, scale: 0.6 },
+            { opacity: 0, translate: place, scale: 2.2 },
+          ],
+          { duration: 360, easing: 'ease-out' }
+        );
+      }
     });
-    window.addEventListener('blur', hideCursor);
 
-    finePointer.addEventListener('change', (ev) => {
-      if (!ev.matches) hideCursor();
+    const release = () => {
+      if (!down) return;
+      down = false;
+      dragging = false;
+      ring.classList.remove('is-pressed');
+      refresh(document.elementFromPoint(x, y));
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+
+    // Scrolling moves the page under a resting mouse, so look again.
+    window.addEventListener(
+      'scroll',
+      () => root.classList.contains('has-adaptive-cursor') && refresh(document.elementFromPoint(x, y)),
+      { passive: true }
+    );
+
+    // An open popup sits above everything, so the cursor moves into it and back.
+    const parts = [dot, ring, pulse];
+    const host = new MutationObserver((records) => {
+      for (const record of records) {
+        const dialog = record.target as HTMLDialogElement;
+        (dialog.open ? dialog : document.body).append(...parts);
+      }
     });
+    document
+      .querySelectorAll('dialog')
+      .forEach((dialog) => host.observe(dialog, { attributes: true, attributeFilter: ['open'] }));
+
+    root.addEventListener('mouseleave', hide);
+    window.addEventListener('blur', hide);
+    finePointer.addEventListener('change', (event) => !event.matches && hide());
   }
 </script>

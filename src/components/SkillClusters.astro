@@ -1,0 +1,248 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { SKILL_GROUPS, EXPERIENCE } from '../data/profile';
+import TechBadge from './TechBadge.astro';
+
+interface Props {
+  projects: CollectionEntry<'projects'>[];
+}
+
+const { projects } = Astro.props;
+
+// Where each skill shows up, read from the experience entries and project stacks on this site.
+const places = [
+  ...EXPERIENCE.map((job) => ({
+    name: job.company.replace(/ \(.*\)| SRL| & Contract/g, '').replace('Fondazione Bruno Kessler', 'FBK'),
+    text: [...job.tags, ...job.highlights.map((h) => `${h.title}. ${h.detail}`)].join(' | '),
+  })),
+  ...projects.map((p) => ({ name: p.data.title, text: p.data.stack.join(' | ') })),
+];
+
+const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const appearances = (label: string) => {
+  const terms = label.replace(/\s*\([^)]*\)/g, '').split(/ [+/] /);
+  const patterns = terms.map((term) =>
+    // Very short names such as "C" only count as a whole entry, never inside prose.
+    term.length <= 2 && term !== 'uv'
+      ? new RegExp(`(^|\\| )${escape(term)}( \\||$)`)
+      : new RegExp(`(?<![\\w.-])${escape(term)}(?!\\w|\\+|\\.cpp|-swap)`, 'i')
+  );
+  return places.filter((place) => patterns.some((re) => re.test(place.text))).map((place) => place.name);
+};
+
+const clusters = SKILL_GROUPS.map((group) => ({
+  ...group,
+  // Most used first: the layout puts early entries nearest the centre.
+  nodes: group.items
+    .map((label) => ({ label, short: label.replace(/\s*\([^)]*\)/, ''), used: appearances(label) }))
+    .sort((a, b) => b.used.length - a.used.length),
+}));
+---
+
+<div class="clusters" data-clusters>
+  <p class="clusters__readout mono" data-cluster-readout aria-live="polite">
+    Hover or tap a skill to see where it was used and what it was used with.
+  </p>
+
+  <div class="clusters__map" data-cluster-map>
+    <svg class="clusters__links" aria-hidden="true" data-cluster-links></svg>
+    {clusters.map((cluster) => (
+      <div class="cluster" style={`--hue: ${cluster.hue};`}>
+        <div class="cluster__field" data-cluster-field>
+          <svg class="cluster__spokes" aria-hidden="true" data-cluster-spokes></svg>
+          <h3 class="cluster__name" data-cluster-core>{cluster.domain}</h3>
+          <ul class="cluster__nodes" role="list">
+            {cluster.nodes.map((node) => (
+              <li>
+                <button
+                  type="button"
+                  class:list={['node', node.used.length > 1 && 'node--major']}
+                  data-skill={node.label}
+                  data-used={JSON.stringify(node.used)}
+                  aria-pressed="false"
+                >
+                  <TechBadge label={node.short} as="span" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    ))}
+  </div>
+</div>
+
+<style>
+  .clusters {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .clusters__readout {
+    margin: 0;
+    min-block-size: 3.2em;
+    font-size: 0.8rem;
+    line-height: 1.6;
+    color: var(--text-muted);
+  }
+
+  .clusters__map {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+
+  @media (min-width: 40rem) {
+    .clusters__map {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 68rem) {
+    .clusters__map {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .cluster {
+    --tone: oklch(0.66 0.13 var(--hue));
+    display: flex;
+    align-items: center;
+    padding: 0.9rem 0.5rem;
+    border: 1px solid color-mix(in oklab, var(--tone) 22%, var(--border));
+    border-radius: 2.5rem;
+    background:
+      radial-gradient(58% 50% at 50% 50%, color-mix(in oklab, var(--tone) 20%, transparent), transparent 100%),
+      color-mix(in oklab, var(--surface) 62%, transparent);
+  }
+
+  .cluster__field {
+    position: relative;
+    inline-size: 100%;
+  }
+
+  .cluster__name {
+    margin: 0 0 0.6rem;
+    text-align: center;
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+
+  .cluster__nodes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .node {
+    display: block;
+    inline-size: max-content;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    cursor: pointer;
+    transition: opacity 0.18s ease, scale 0.18s ease;
+  }
+
+  .node :global(.tech-pill) {
+    border-color: color-mix(in oklab, var(--tone) 34%, var(--border));
+    white-space: nowrap;
+  }
+
+  .node--major :global(.tech-pill) {
+    padding-block: 0.4rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text);
+    border-color: color-mix(in oklab, var(--tone) 70%, var(--border));
+  }
+
+  .node:hover,
+  .node.is-active {
+    scale: 1.08;
+  }
+
+  .node.is-active :global(.tech-pill) {
+    color: var(--text);
+    border-color: var(--tone);
+    background-color: color-mix(in oklab, var(--tone) 28%, var(--surface-elevated));
+  }
+
+  .node.is-related :global(.tech-pill) {
+    color: var(--text);
+    border-color: var(--tone);
+  }
+
+  .clusters__map.is-focused .node:not(.is-active, .is-related) {
+    opacity: 0.32;
+  }
+
+  .clusters__links,
+  .cluster__spokes {
+    position: absolute;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  .clusters__links {
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    z-index: 2;
+  }
+
+  .cluster__spokes {
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .clusters__links :global(path) {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1;
+    opacity: 0.4;
+  }
+
+  .cluster__spokes :global(line) {
+    stroke: var(--tone);
+    stroke-width: 1;
+    opacity: 0.2;
+  }
+
+  /* Packed: the script places the name in the middle and the nodes around it. */
+  .cluster__field.is-packed .cluster__name {
+    position: absolute;
+    margin: 0;
+    inline-size: max-content;
+    max-inline-size: 8.5rem;
+    translate: -50% -50%;
+  }
+
+  .cluster__field.is-packed .cluster__nodes {
+    display: block;
+  }
+
+  .cluster__field.is-packed li {
+    position: absolute;
+    inline-size: max-content;
+    translate: -50% -50%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .node {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import '../scripts/skillClusters';
+</script>
