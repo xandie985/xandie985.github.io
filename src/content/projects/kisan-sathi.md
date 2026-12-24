@@ -15,7 +15,7 @@ stack:
   - Docker
   - Termux
 repoUrl: https://github.com/xandie985/Kisan-Sathi
-demoUrl: https://huggingface.co/spaces/build-small-hackathon/kisan-sathi
+demoUrl: https://huggingface.co/spaces/sxandie/kisan-sathi
 extraLinks:
   - label: Medium Story — 500 Million Farmers, One Fragile Phone Line
     url: https://medium.com/@sandeepkumar998855/when-the-helpline-gave-up-on-indian-farmers-328760aeeada
