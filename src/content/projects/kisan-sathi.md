@@ -1,7 +1,7 @@
 ---
 title: Kisan-Sathi (किसान साथी)
-tagline: Offline farming assistant for wheat and potato growers, in Hindi, Hinglish and English
-summary: Answers farming questions from 35 guides based on official sources, using Gemma 4 E2B running on the device. Recognises emergencies and shows helplines, keeps a farm ledger and crop calendar, and remembers the farmer's own fields. No account and no cloud.
+tagline: Zero-connectivity mobile agricultural assistant & digital farm ledger
+summary: Built for small-scale farmers in low-connectivity rural regions — delivers localized crop calendars, pest guidance, and a voice/text expenditure ledger powered on-device by quantized Gemma 4 E2B.
 category: Edge & Offline AI
 year: "2026"
 order: 8
@@ -11,42 +11,29 @@ stack:
   - Python
   - Gemma 4 E2B (Q4_K_M)
   - llama-cpp-python
-  - whisper.cpp
-  - BM25
-  - FastAPI
+  - Gradio
   - Docker
+  - Termux
 repoUrl: https://github.com/xandie985/Kisan-Sathi
-demoUrl: https://huggingface.co/spaces/sxandie/kisan-sathi
+demoUrl: https://huggingface.co/spaces/build-small-hackathon/kisan-sathi
 extraLinks:
-  - label: Project page
-    url: https://xandie985.github.io/Kisan-Sathi/
-  - label: Evaluation
-    url: https://github.com/xandie985/Kisan-Sathi/blob/main/docs/EVALUATION.md
   - label: Medium Story — 500 Million Farmers, One Fragile Phone Line
     url: https://medium.com/@sandeepkumar998855/when-the-helpline-gave-up-on-indian-farmers-328760aeeada
 ---
 
 ## Overview
 
-Farmers ask in Hindi, Hinglish or English, and answers come from sourced guides written up by a small language model on the device, with no network needed after setup. Built for a hackathon in June 2026, where the first version ran on a Pixel phone, then tested and rebuilt in December 2026. The online demo runs on a small free server, so it is slower than a laptop.
+**Kisan-Sathi** (किसान साथी) targets the practical reality of farmers working in fields without reliable mobile internet. Cloud-hosted chatbots fail precisely when guidance is needed in the field; Kisan-Sathi keeps inference, crop calendars, emergency fallbacks, and bookkeeping completely local on the farmer's smartphone.
 
-## How It Works
+## Problem & Target Workflow
 
-- **One spelling for every script:** गेहूं, gehu and gehun become the same search key.
-- **Safety first:** rules and then the model look for emergencies, which get fixed helpline and first-aid text.
-- **The model chooses, it does not invent:** safety labels and guide choice use constrained decoding.
-- **Sums are done in code:** seed and fertiliser amounts, ledger totals and watering dates.
-- **My farm:** fields and a watering log stay on the device, and are saved only after the farmer says yes.
+Designed around real small-scale cultivation workflows (such as wheat and potato farming in rural Uttar Pradesh, India):
 
-## Measured Results
+- **Localized Crop Calendars & Pest Guidance:** Practical assistance for fertilizer timing and early identification of crop threats such as potato late blight.
+- **Voice & Text Digital Financial Ledger:** Lightweight tracking of farm inputs, expenses, and crop sales without cloud sync requirements.
+- **Airplane-Mode Verification:** Engineered to run inside a local Termux server on Android and remain fully functional with cellular connectivity turned off.
 
-| Test | June 2026 | Now |
-|---|---|---|
-| Emergencies recognised (70 messages) | 10% | 100% (95% CI 95-100) |
-| False alarms (70 ordinary questions) | 7% | 3% |
-| Question matched to the right guide (112) | not comparable | 87% |
-| Unrelated question refused (38) | 61% | 87% |
+## Edge Runtime & Optimization
 
-## Limits
-
-The test messages were written by a language model, not collected from farmers, so real use will be harder. It has not been trialled with farmers or reviewed by an agronomist, speed and accuracy on a phone are not measured, and Hindi speech recognition is poor.
+- **Model Choice:** `Gemma 4 E2B` (2.3B effective parameters / 5.1B total) quantized to **Q4_K_M GGUF** (~2.9 GB RAM footprint).
+- **Runtime Abstraction (`src/llm.py`):** In-process `llama-cpp-python` execution alongside a lightweight simulator mode for rapid UI/UX iteration, plus tuned context window (`n_ctx`) and Android shared-library troubleshooting for Termux deployments.

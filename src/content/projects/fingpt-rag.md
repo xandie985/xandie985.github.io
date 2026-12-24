@@ -1,50 +1,36 @@
 ---
-title: Financial Reports RAG (FinGPT)
-tagline: Cited answers from annual reports, with a measured evaluation and checks on its own figures
-summary: Question answering over the 2023 annual reports of Alphabet, Microsoft and NVIDIA. Hybrid search, company routing and reranking raised recall@5 from 0.59 to 0.93, and correct answers from 22 to 35 of 41 test questions. Evaluated with RAGAS, with optional NeMo Guardrails and a second model that rereads each figure.
+title: FinGPT — Financial RAG Chatbot
+tagline: Grounded 10-K financial report Q&A with chunking, reranking, RAGAS & LangSmith eval
+summary: Builds a grounded retrieval knowledge base over Alphabet, Microsoft, and NVIDIA annual 10-K filings, benchmarking Unstructured.io, semantic chunking, query rewriting/expansion, reranking, prompt compression, NeMo Guardrails, RAGAS evaluation, and containerized AWS deployment.
 category: Graph & RAG
 year: "2025"
 order: 3
 featured: true
-highlight: Recall@5 0.59 → 0.93
+highlight: 10-K Grounded RAG + RAGAS
 stack:
   - Python
-  - BM25
-  - Sentence Transformers
+  - LangChain
   - RAGAS
+  - LangSmith
   - NeMo Guardrails
-  - Gradio
   - Docker
-  - GitHub Actions
 repoUrl: https://github.com/xandie985/RAGFinanceChatBot
-demoUrl: https://xandie985.github.io/RAGFinanceChatBot/
+demoUrl: https://huggingface.co/spaces/sxandie/RAGFinanceChatbot
 extraLinks:
-  - label: Evaluation
-    url: https://github.com/xandie985/RAGFinanceChatBot/blob/main/docs/EVALUATION.md
-  - label: Architecture
-    url: https://github.com/xandie985/RAGFinanceChatBot/blob/main/docs/ARCHITECTURE.md
-  - label: Research notes
-    url: https://github.com/xandie985/RAGFinanceChatBot/blob/main/docs/RESEARCH.md
+  - label: Experiment Report
+    url: https://github.com/xandie985/RAGFinanceChatBot/blob/main/Experiment%20Report.md
+  - label: LangSmith + Groq Evaluation Notebook
+    url: https://github.com/xandie985/RAGFinanceChatBot/blob/main/notebooks/langsmith_groq_openaiembed.ipynb
 ---
 
 ## Overview
 
-Ask a question about 351 pages of annual reports and get a short answer that cites the exact page. If the reports do not hold the answer, it says so. The project page searches the reports in your browser; written answers need the full app and a language model.
+**FinGPT** (`RAGFinanceChatBot`) is a retrieval-grounded Q&A assistant designed to answer factual questions over dense corporate financial filings while minimizing hallucinations. The knowledge base ingests official annual reports from **Alphabet**, **Microsoft**, and **NVIDIA**.
 
-## Retrieval
+## Retrieval Experiments & Grounding Pipeline
 
-- **Company routing:** a question naming two companies becomes two searches.
-- **Hybrid search:** BM25 for exact terms and figures, embeddings for different wording, merged by rank.
-- **Reranking:** a cross-encoder reads the 30 best passages and keeps five.
+Iteratively evaluated in `Experiment Report.md` and dedicated ablation notebooks:
 
-## Measured Results
-
-- **Retrieval:** recall@5 rose from 0.59 with vector search alone to 0.93 on 41 held-out questions.
-- **Answers:** 35 of 41 correct, against 22 of 41 for the baseline, with Qwen3.5-9B on a laptop. All 10 unanswerable questions were declined.
-- **Catching wrong answers:** the in-code figure check caught none of 7. A second reading by Claude Sonnet 5.6 caught 6 with no false alarms in 59. The answering model rereading itself caught only 2.
-- **RAGAS:** faithfulness, judged by Claude Opus 5.6, caught 6 of 7 with 1 false alarm.
-- **Guardrails:** on unseen messages the input filter blocked 19 of 19 attacks and none of 108 genuine questions, but only 2 of 8 off-topic requests.
-
-## Limits
-
-The test questions were written with a language model and are not yet checked by a person, the sample is small, and each company has a single year of data.
+- **Ingestion & Chunking:** Compares Recursive Character Text Splitting against `Unstructured.io` layout-aware parsing and `SemanticChunker`.
+- **Query Transformation & Precision:** Benchmarks **query rewriting**, **query expansion**, **reranking**, and **prompt compression** across financial metrics and reporting periods.
+- **Evaluation, Safety & Ops:** Integrates **RAGAS** scoring, **LangSmith** tracing, **NVIDIA NeMo Guardrails**, **DVC** data/vector-store versioning backed by AWS S3, **Gradio** frontend + backend API server, **Docker Compose**, and **GitHub Actions** CI/CD across `gpt-4o-mini`, `LLaMA3-70B`, and `Mixtral-8x7B`.

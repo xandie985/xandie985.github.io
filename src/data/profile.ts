@@ -51,7 +51,7 @@ export interface CertificationItem {
   title: string;
   issuer: string;
   badge?: string;
-  url?: string;
+  url: string;
 }
 
 export interface WritingItem {
@@ -475,6 +475,7 @@ export const CERTIFICATIONS: CertificationItem[] = [
     title: 'Genpact – Google Sustainability Hackathon',
     issuer: 'MachineHack',
     badge: 'Top 0.31%',
+    url: 'https://machinehack.com/hackathons/genpact_google_for_developer_sustainability_hackathon_lets_crack_the_climate_resilience_code/overview',
   },
   {
     title: 'Honours in Applied Data Science',
